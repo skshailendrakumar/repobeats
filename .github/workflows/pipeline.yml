@@ -1,10 +1,7 @@
 name: Pipeline
 
-# Test, release and deploy. The example cards have their own workflow, showcase.yml.
-#
-#   pull request       test
-#   push to main       test -> release -> deploy
-#   manual run         test -> release -> deploy (release and deploy only from main)
+# Runs on every push to main: test -> release -> deploy.
+# Pull requests run ci.yml. The example cards have their own workflow, showcase.yml.
 #
 # Release publishes only when the version in Cargo.toml has no tag yet. Add
 # [skip release] to a commit message to skip it; deploy still runs.
@@ -23,15 +20,12 @@ name: Pipeline
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
-  workflow_dispatch:
 
-# A new push to a PR cancels its older run. Runs on main wait for each other, so
-# a release or deploy is never cut off and an older commit cannot overtake a newer one.
+# Runs wait for each other, so a release or deploy is never cut off and an older
+# commit cannot overtake a newer one.
 concurrency:
   group: pipeline-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -39,28 +33,36 @@ permissions:
 jobs:
   # ---------- Test ----------
   test:
+    name: 1. Test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - run: cargo fmt --check
-      - run: cargo clippy --all-targets -- -D warnings
-      - run: cargo clippy --all-targets --features server -- -D warnings
-      - run: cargo test --locked
+      - name: 1.1 Check out the code
+        uses: actions/checkout@v4
+      - name: 1.2 Check formatting
+        run: cargo fmt --check
+      - name: 1.3 Lint
+        run: cargo clippy --all-targets -- -D warnings
+      - name: 1.4 Lint with the server feature
+        run: cargo clippy --all-targets --features server -- -D warnings
+      - name: 1.5 Run tests
+        run: cargo test --locked
 
   # ---------- Release ----------
   release:
+    name: 2. Release
     needs: test
-    if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip release]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[skip release]') }}
     permissions:
       contents: write   # push the tag, create the release
       packages: write   # push the image to ghcr.io
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: 2.1 Check out the code
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0   # fetch existing tags
 
-      - name: Read version from Cargo.toml
+      - name: 2.2 Read version from Cargo.toml
         id: v
         run: |
           version="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "repobeats") | .version')"
@@ -89,11 +91,11 @@ jobs:
           echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
           echo "Releasing $tag"
 
-      - name: Set up Docker Buildx
+      - name: 2.3 Set up Docker Buildx
         if: steps.v.outputs.release == 'true'
         uses: docker/setup-buildx-action@v3
 
-      - name: Log in to ghcr.io
+      - name: 2.4 Log in to ghcr.io
         if: steps.v.outputs.release == 'true'
         uses: docker/login-action@v3
         with:
@@ -103,7 +105,7 @@ jobs:
 
       # Stable also moves vX and latest. A pre-release moves only its channel tag
       # (beta, rc, ...), so `latest` and vX always mean a stable release.
-      - name: Image tags
+      - name: 2.5 Image tags
         if: steps.v.outputs.release == 'true'
         id: meta
         uses: docker/metadata-action@v5
@@ -117,7 +119,7 @@ jobs:
             type=raw,value=${{ steps.v.outputs.channel }},enable=${{ steps.v.outputs.prerelease == 'true' }}
 
       # The image goes first: if the build fails, no tag or release is created.
-      - name: Build and push image
+      - name: 2.6 Build and push image
         if: steps.v.outputs.release == 'true'
         uses: docker/build-push-action@v6
         with:
@@ -130,7 +132,7 @@ jobs:
 
       # action.yml pins the image tag, so the tagged commit must point at the new
       # image. This commit only carries the tag: it is not pushed to any branch.
-      - name: Tag the release
+      - name: 2.7 Tag the release
         if: steps.v.outputs.release == 'true'
         env:
           TAG: ${{ steps.v.outputs.tag }}
@@ -152,7 +154,7 @@ jobs:
             git push --force origin "refs/tags/$MAJOR_TAG"
           fi
 
-      - name: Create GitHub Release
+      - name: 2.8 Create GitHub Release
         if: steps.v.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -174,10 +176,10 @@ jobs:
 
   # ---------- Deploy ----------
   settings:
-    name: 1. Settings
+    name: 3. Deploy settings
     needs: [test, release]
     # A skipped release is fine, a failed one stops the deploy.
-    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.test.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.release.result) }}
+    if: ${{ !cancelled() && needs.test.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.release.result) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -189,7 +191,7 @@ jobs:
       DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
       DEPLOY_SERVICE_URL: ${{ secrets.DEPLOY_SERVICE_URL }}
     steps:
-      - name: Work out which optional stages to run
+      - name: 3.1 Work out which optional stages to run
         id: options
         run: |
           set -euo pipefail
@@ -203,7 +205,7 @@ jobs:
           echo "health=$([ -n "${DEPLOY_SERVICE_URL}" ] && echo true || echo false)" >> "${GITHUB_OUTPUT}"
 
   start-deploy:
-    name: 2. Start deploy
+    name: 4. Start deploy
     needs: settings
     if: ${{ !cancelled() && needs.settings.result == 'success' && needs.settings.outputs.hook == 'true' }}
     runs-on: ubuntu-latest
@@ -214,7 +216,7 @@ jobs:
       DEPLOY_STATUS_URL: ${{ secrets.DEPLOY_STATUS_URL }}
       DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
     steps:
-      - name: Start the deploy of this commit
+      - name: 4.1 Start the deploy of this commit
         run: |
           set -euo pipefail
 
@@ -245,9 +247,9 @@ jobs:
           esac
 
   deploy-live:
-    name: 3. Deploy live
+    name: 5. Deploy live
     needs: [settings, start-deploy]
-    # Stage 2 is skipped when the service deploys by itself; that is fine.
+    # Start deploy is skipped when the service deploys by itself; that is fine.
     if: ${{ !cancelled() && needs.settings.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.start-deploy.result) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -256,7 +258,7 @@ jobs:
       DEPLOY_API_KEY: ${{ secrets.DEPLOY_API_KEY }}
       DEPLOY_STATUS_URL: ${{ secrets.DEPLOY_STATUS_URL }}
     steps:
-      - name: Wait for the deploy of this commit
+      - name: 5.1 Wait for the deploy of this commit
         run: |
           set -euo pipefail
 
@@ -307,7 +309,7 @@ jobs:
           exit 1
 
   health-check:
-    name: 4. Health check
+    name: 6. Health check
     needs: [settings, deploy-live]
     if: ${{ !cancelled() && needs.settings.outputs.health == 'true' && needs.deploy-live.result == 'success' }}
     runs-on: ubuntu-latest
@@ -315,7 +317,7 @@ jobs:
     env:
       DEPLOY_SERVICE_URL: ${{ secrets.DEPLOY_SERVICE_URL }}
     steps:
-      - name: Check /healthz on the live service
+      - name: 6.1 Check /healthz on the live service
         run: |
           set -euo pipefail
           url="${DEPLOY_SERVICE_URL%/}/healthz"
