@@ -1,0 +1,333 @@
+name: Pipeline
+
+# Runs on every push to main: test -> release -> deploy.
+# Pull requests run ci.yml. The example cards have their own workflow, showcase.yml.
+#
+# Release publishes only when the version in Cargo.toml has no tag yet. Add
+# [skip release] to a commit message to skip it; deploy still runs.
+#
+#   version = "0.3.0-beta.1"  ->  pre-release  v0.3.0-beta.1
+#                                 Docker tags: 0.3.0-beta.1, v0.3.0-beta.1, beta
+#   version = "0.3.0"         ->  stable       v0.3.0
+#                                 Docker tags: 0.3.0, v0.3.0, v0, latest
+#
+# Deploy secrets (Settings > Secrets and variables > Actions):
+#   DEPLOY_API_KEY      API key that can read deploys
+#   DEPLOY_STATUS_URL   full URL that lists the latest deploys
+#   DEPLOY_HOOK_URL     (optional) deploy hook. Set it when auto-deploy is off,
+#                       so the deploy only starts after test and release passed.
+#   DEPLOY_SERVICE_URL  (optional) public URL of the service, for the health check
+on:
+  push:
+    branches: [main]
+
+# Runs wait for each other, so a release or deploy is never cut off and an older
+# commit cannot overtake a newer one.
+concurrency:
+  group: pipeline-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # ---------- Test ----------
+  test:
+    name: 1. Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: 1.1 Check out the code
+        uses: actions/checkout@v4
+      - name: 1.2 Check formatting
+        run: cargo fmt --check
+      - name: 1.3 Lint
+        run: cargo clippy --all-targets -- -D warnings
+      - name: 1.4 Lint with the server feature
+        run: cargo clippy --all-targets --features server -- -D warnings
+      - name: 1.5 Run tests
+        run: cargo test --locked
+
+  # ---------- Release ----------
+  release:
+    name: 2. Release
+    needs: test
+    if: ${{ !contains(github.event.head_commit.message, '[skip release]') }}
+    permissions:
+      contents: write   # push the tag, create the release
+      packages: write   # push the image to ghcr.io
+    runs-on: ubuntu-latest
+    steps:
+      - name: 2.1 Check out the code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # fetch existing tags
+
+      - name: 2.2 Read version from Cargo.toml
+        id: v
+        run: |
+          version="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "repobeats") | .version')"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Cargo.toml version '$version' must look like 0.3.0 or 0.3.0-beta.1"
+            exit 1
+          fi
+          tag="v$version"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "::notice::$tag already exists. Change the version in Cargo.toml to release again."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ "$version" == *-* ]]; then
+            pre="${version#*-}"
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+            echo "channel=${pre%%.*}" >> "$GITHUB_OUTPUT"   # beta, rc, alpha, ...
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+            echo "channel=" >> "$GITHUB_OUTPUT"
+          fi
+          echo "release=true" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "major_tag=v${version%%.*}" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          echo "Releasing $tag"
+
+      - name: 2.3 Set up Docker Buildx
+        if: steps.v.outputs.release == 'true'
+        uses: docker/setup-buildx-action@v3
+
+      - name: 2.4 Log in to ghcr.io
+        if: steps.v.outputs.release == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Stable also moves vX and latest. A pre-release moves only its channel tag
+      # (beta, rc, ...), so `latest` and vX always mean a stable release.
+      - name: 2.5 Image tags
+        if: steps.v.outputs.release == 'true'
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.v.outputs.image }}
+          tags: |
+            type=raw,value=${{ steps.v.outputs.version }}
+            type=raw,value=${{ steps.v.outputs.tag }}
+            type=raw,value=${{ steps.v.outputs.major_tag }},enable=${{ steps.v.outputs.prerelease == 'false' }}
+            type=raw,value=latest,enable=${{ steps.v.outputs.prerelease == 'false' }}
+            type=raw,value=${{ steps.v.outputs.channel }},enable=${{ steps.v.outputs.prerelease == 'true' }}
+
+      # The image goes first: if the build fails, no tag or release is created.
+      - name: 2.6 Build and push image
+        if: steps.v.outputs.release == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # action.yml pins the image tag, so the tagged commit must point at the new
+      # image. This commit only carries the tag: it is not pushed to any branch.
+      - name: 2.7 Tag the release
+        if: steps.v.outputs.release == 'true'
+        env:
+          TAG: ${{ steps.v.outputs.tag }}
+          MAJOR_TAG: ${{ steps.v.outputs.major_tag }}
+          PRERELEASE: ${{ steps.v.outputs.prerelease }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --detach
+          sed -i -E "s#(image: docker://[^:]+):[A-Za-z0-9._-]+#\1:${TAG}#" action.yml
+          grep -n "image: docker://" action.yml
+          git add action.yml
+          git commit --allow-empty -m "chore(release): ${TAG} [skip ci]"
+          git tag -a "$TAG" -m "$TAG"
+          git push origin "refs/tags/$TAG"
+          if [ "$PRERELEASE" = "false" ]; then
+            # Floating tag so `uses: owner/repo@v0` follows the newest stable release.
+            git tag -f "$MAJOR_TAG" "$TAG"
+            git push --force origin "refs/tags/$MAJOR_TAG"
+          fi
+
+      - name: 2.8 Create GitHub Release
+        if: steps.v.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.v.outputs.tag }}
+          IMAGE: ${{ steps.v.outputs.image }}
+          PRERELEASE: ${{ steps.v.outputs.prerelease }}
+        run: |
+          if [ "$PRERELEASE" = "true" ]; then
+            flag="--prerelease"
+          else
+            flag="--latest"
+          fi
+          gh release create "$TAG" \
+            --verify-tag \
+            --title "$TAG" \
+            --generate-notes \
+            "$flag" \
+            --notes "Use it with \`uses: ${GITHUB_REPOSITORY}@${TAG}\`. Image: \`${IMAGE}:${TAG}\`."
+
+  # ---------- Deploy ----------
+  settings:
+    name: 3. Deploy settings
+    needs: [test, release]
+    # A skipped release is fine, a failed one stops the deploy.
+    if: ${{ !cancelled() && needs.test.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.release.result) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      hook: ${{ steps.options.outputs.hook }}
+      health: ${{ steps.options.outputs.health }}
+    env:
+      DEPLOY_API_KEY: ${{ secrets.DEPLOY_API_KEY }}
+      DEPLOY_STATUS_URL: ${{ secrets.DEPLOY_STATUS_URL }}
+      DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
+      DEPLOY_SERVICE_URL: ${{ secrets.DEPLOY_SERVICE_URL }}
+    steps:
+      - name: 3.1 Work out which optional stages to run
+        id: options
+        run: |
+          set -euo pipefail
+          if [ -n "${DEPLOY_API_KEY}" ] && [ -n "${DEPLOY_STATUS_URL}" ]; then
+            :
+          else
+            echo "::error::Set the DEPLOY_API_KEY and DEPLOY_STATUS_URL secrets."
+            exit 1
+          fi
+          echo "hook=$([ -n "${DEPLOY_HOOK_URL}" ] && echo true || echo false)" >> "${GITHUB_OUTPUT}"
+          echo "health=$([ -n "${DEPLOY_SERVICE_URL}" ] && echo true || echo false)" >> "${GITHUB_OUTPUT}"
+
+  start-deploy:
+    name: 4. Start deploy
+    needs: settings
+    if: ${{ !cancelled() && needs.settings.result == 'success' && needs.settings.outputs.hook == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      COMMIT_SHA: ${{ github.sha }}
+      DEPLOY_API_KEY: ${{ secrets.DEPLOY_API_KEY }}
+      DEPLOY_STATUS_URL: ${{ secrets.DEPLOY_STATUS_URL }}
+      DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
+    steps:
+      - name: 4.1 Start the deploy of this commit
+        run: |
+          set -euo pipefail
+
+          # A deploy of this commit that is running or live is enough. A failed or
+          # canceled one is started again, so re-running this workflow retries it.
+          existing=$(curl -fsS --retry 3 --retry-delay 5 \
+            -H "Authorization: Bearer ${DEPLOY_API_KEY}" \
+            -H "Accept: application/json" "${DEPLOY_STATUS_URL}" 2>/dev/null |
+            jq -r --arg sha "${COMMIT_SHA}" '
+              [ .[] | (.deploy // .) | select(.commit.id == $sha)
+                | select(.status | IN("build_failed", "update_failed", "pre_deploy_failed", "canceled", "deactivated") | not) ]
+              | length
+            ') || existing=0
+
+          if [ "${existing}" -gt 0 ]; then
+            echo "A deploy of ${COMMIT_SHA} already exists, not starting another."
+            exit 0
+          fi
+
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST --max-time 60 \
+            "${DEPLOY_HOOK_URL}&ref=${COMMIT_SHA}" 2>/dev/null || echo 000)
+          case "${code}" in
+            200 | 202) echo "Deploy started (HTTP ${code})." ;;
+            *)
+              echo "::error::Starting the deploy failed (HTTP ${code})."
+              exit 1
+              ;;
+          esac
+
+  deploy-live:
+    name: 5. Deploy live
+    needs: [settings, start-deploy]
+    # Start deploy is skipped when the service deploys by itself; that is fine.
+    if: ${{ !cancelled() && needs.settings.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.start-deploy.result) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COMMIT_SHA: ${{ github.sha }}
+      DEPLOY_API_KEY: ${{ secrets.DEPLOY_API_KEY }}
+      DEPLOY_STATUS_URL: ${{ secrets.DEPLOY_STATUS_URL }}
+    steps:
+      - name: 5.1 Wait for the deploy of this commit
+        run: |
+          set -euo pipefail
+
+          deadline=$((SECONDS + 25 * 60))
+          last=""
+
+          while [ "${SECONDS}" -lt "${deadline}" ]; do
+            body=$(curl -fsS --retry 3 --retry-delay 5 \
+              -H "Authorization: Bearer ${DEPLOY_API_KEY}" \
+              -H "Accept: application/json" "${DEPLOY_STATUS_URL}" 2>/dev/null) || {
+              echo "Could not read the deploy list, retrying..."
+              sleep 20
+              continue
+            }
+
+            # The list is `[{"deploy": {...}}, ...]`; take the newest deploy of this commit.
+            row=$(jq -c --arg sha "${COMMIT_SHA}" '
+              [ .[] | (.deploy // .) | select(.commit.id == $sha) ] | first // empty
+            ' <<<"${body}")
+
+            if [ -z "${row}" ]; then
+              echo "No deploy for ${COMMIT_SHA} yet (is auto-deploy on?). Waiting..."
+              sleep 20
+              continue
+            fi
+
+            id=$(jq -r '.id' <<<"${row}")
+            status=$(jq -r '.status' <<<"${row}")
+            if [ "${status}" != "${last}" ]; then
+              echo "Deploy ${id}: ${status}"
+              last="${status}"
+            fi
+
+            case "${status}" in
+              live)
+                echo "::notice::Deploy ${id} is live."
+                exit 0
+                ;;
+              build_failed | update_failed | pre_deploy_failed | canceled | deactivated)
+                echo "::error::Deploy ${id} ended as ${status}."
+                exit 1
+                ;;
+            esac
+            sleep 20
+          done
+
+          echo "::error::The deploy of ${COMMIT_SHA} did not go live within 25 minutes (last status: ${last:-none})."
+          exit 1
+
+  health-check:
+    name: 6. Health check
+    needs: [settings, deploy-live]
+    if: ${{ !cancelled() && needs.settings.outputs.health == 'true' && needs.deploy-live.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DEPLOY_SERVICE_URL: ${{ secrets.DEPLOY_SERVICE_URL }}
+    steps:
+      - name: 6.1 Check /healthz on the live service
+        run: |
+          set -euo pipefail
+          url="${DEPLOY_SERVICE_URL%/}/healthz"
+          for attempt in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 20 "${url}" >/dev/null 2>&1; then
+              echo "::notice::/healthz answered."
+              exit 0
+            fi
+            echo "Attempt ${attempt}: /healthz did not answer yet."
+            sleep 10
+          done
+          echo "::error::/healthz did not answer after the deploy went live."
+          exit 1
