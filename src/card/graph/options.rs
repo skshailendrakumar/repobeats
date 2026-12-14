@@ -24,7 +24,7 @@
 use chrono::NaiveDate;
 
 use super::{
-    locale::{GraphLocale, LOCALES},
+    locale::{GRAPH_LOCALES, GraphLocale},
     theme::GraphTheme,
 };
 use crate::card::{FILL_HINT, Fill, Gradient, colors::Rgb};
@@ -123,7 +123,7 @@ impl Default for GraphOptions {
     fn default() -> Self {
         Self {
             theme: GraphTheme::default(),
-            locale: &LOCALES[0],
+            locale: &GRAPH_LOCALES[0],
             range: GraphRange::Last(DEFAULT_DAYS),
             area: false,
             grid: true,

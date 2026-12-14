@@ -14,7 +14,7 @@ mod options;
 mod render;
 mod theme;
 
-pub use locale::LanguagesLocale;
+pub use locale::{LANGUAGE_LOCALES, LanguagesLocale};
 pub use options::{
     ColorOverrides, LanguageLayout, LanguagesOptions, MAX_LANGUAGES, MAX_WIDTH, MIN_WIDTH,
     StatsFormat,

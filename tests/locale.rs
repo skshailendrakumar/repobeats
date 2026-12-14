@@ -3,15 +3,19 @@
 use chrono::{Duration, NaiveDate};
 use repobeats::{
     card::{
-        CardOptions, GraphOptions, LanguagesOptions, LanguagesSubject, render_graph,
-        render_languages,
+        CardOptions, GRAPH_LOCALES, GraphOptions, LANGUAGE_LOCALES, LanguagesOptions,
+        LanguagesSubject, render_graph, render_languages,
     },
     domain::RepositoryName,
     model::ContributionCalendar,
 };
 
-const IDS: [&str; 13] = [
-    "en", "hi", "es", "fr", "de", "pt-br", "it", "ru", "ja", "kr", "cn", "zh-tw", "ar",
+const IDS: [&str; 64] = [
+    "en", "hi", "es", "fr", "de", "pt-br", "it", "ru", "ja", "kr", "cn", "zh-tw", "ar", "nl", "sv",
+    "no", "da", "fi", "pl", "ro", "el", "tr", "uk", "vi", "th", "he", "fa", "hu", "ca", "bg", "et",
+    "sw", "sr", "sr-latn", "id", "ms", "fil", "pt", "bn", "gu", "mr", "pa", "ta", "te", "kn", "ml",
+    "ne", "ur", "am", "as", "bho", "ceb", "jv", "kk", "mai", "my", "ps", "sd", "su", "yo", "mi",
+    "ht", "hy", "rw",
 ];
 
 fn graph(query: &str) -> String {
@@ -98,4 +102,44 @@ fn a_long_title_is_narrowed_only_when_translated() {
 fn an_unknown_locale_is_an_error() {
     assert!(GraphOptions::from_query("locale=xx").is_err());
     assert!(LanguagesOptions::from_query("locale=xx").is_err());
+}
+
+#[test]
+fn codes_with_underscores_aliases_and_regions_work() {
+    for (given, same_as) in [
+        ("pt_BR", "pt-br"),
+        ("zh_Hans", "cn"),
+        ("zh_Hant", "zh-tw"),
+        ("ko", "kr"),
+        ("ms_ID", "ms"),
+        ("ur_PK", "ur"),
+        ("fil_PH", "fil"),
+        ("sr_Cyrl", "sr"),
+        ("sr_Latn", "sr-latn"),
+        ("mal", "ml"),
+        ("de-AT", "de"),
+    ] {
+        assert_eq!(
+            graph(&format!("locale={given}")),
+            graph(&format!("locale={same_as}"))
+        );
+    }
+}
+
+#[test]
+fn a_language_without_a_translation_is_drawn_in_english() {
+    for id in ["tcy", "sa", "af"] {
+        assert_eq!(graph(&format!("locale={id}")), graph(""), "{id}");
+        assert_eq!(languages(&[], &format!("locale={id}")), languages(&[], ""));
+    }
+}
+
+#[test]
+fn the_listed_locales_are_the_ones_that_can_be_asked_for() {
+    let graph: Vec<_> = GRAPH_LOCALES.iter().map(|l| (l.id, l.name)).collect();
+    let languages: Vec<_> = LANGUAGE_LOCALES.iter().map(|l| (l.id, l.name)).collect();
+    // Both pages offer the same languages.
+    assert_eq!(graph, languages);
+    assert_eq!(graph.iter().map(|(id, _)| *id).collect::<Vec<_>>(), IDS);
+    assert!(graph.iter().all(|(_, name)| !name.is_empty()));
 }

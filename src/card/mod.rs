@@ -5,6 +5,7 @@ mod fill;
 mod gist;
 mod graph;
 mod languages;
+mod locale_code;
 mod options;
 mod overview;
 mod pin;
@@ -29,13 +30,13 @@ pub use gist::{
     GistData, GistLanguage, GistOptions, GistTheme, parse_gist_id, render_gist,
 };
 pub use graph::{
-    Background, GRAPH_THEMES, GraphColors, GraphError, GraphLocale, GraphOptions, GraphRange,
-    GraphTheme, LabelMode, graph_dates, render_graph, render_graph_error,
+    Background, GRAPH_LOCALES, GRAPH_THEMES, GraphColors, GraphError, GraphLocale, GraphOptions,
+    GraphRange, GraphTheme, LabelMode, graph_dates, render_graph, render_graph_error,
 };
 pub use languages::{
-    ColorOverrides, LANGUAGE_THEMES, LanguageLayout, LanguageTheme, LanguagesLocale,
-    LanguagesOptions, LanguagesSubject, MAX_LANGUAGES, MAX_WIDTH, MIN_WIDTH, StatsFormat,
-    render_languages,
+    ColorOverrides, LANGUAGE_LOCALES, LANGUAGE_THEMES, LanguageLayout, LanguageTheme,
+    LanguagesLocale, LanguagesOptions, LanguagesSubject, MAX_LANGUAGES, MAX_WIDTH, MIN_WIDTH,
+    StatsFormat, render_languages,
 };
 pub use options::{CardKind, CardOptions, CardSize, PeriodDays, PeriodDaysError};
 pub use overview::{

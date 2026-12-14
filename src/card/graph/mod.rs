@@ -13,7 +13,7 @@ mod options;
 mod render;
 mod theme;
 
-pub use locale::GraphLocale;
+pub use locale::{GRAPH_LOCALES, GraphLocale};
 pub use options::{Background, GraphColors, GraphOptions, GraphRange, LabelMode};
 pub use render::{GraphError, graph_dates, render_error as render_graph_error, render_graph};
 pub use theme::{GRAPH_THEMES, GraphTheme};
