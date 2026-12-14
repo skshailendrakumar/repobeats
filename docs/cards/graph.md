@@ -36,7 +36,7 @@ To serve the graph over HTTP and embed a URL instead, see [Graph server](../grap
 
 | Parameter | Default | Notes |
 | --- | --- | --- |
-| `locale` | `en` | Language of the title, axis titles, summary row and dates: `en`, `hi`, `es`, `fr`, `de`, `pt-br`, `it`, `ru`, `ja`, `kr`, `cn`, `zh-tw`, `ar`, in any case. A `custom_title` is drawn as given. Error messages stay in English. |
+| `locale` | `en` | Language of the title, axis titles, summary row and dates. The server lists the translated ones at `/locales?card=graph`. Translated: `en`, `hi`, `es`, `fr`, `de`, `pt-br`, `it`, `ru`, `ja`, `kr`, `cn`, `zh-tw`, `ar`, `nl`, `sv`, `no`, `da`, `fi`, `pl`, `ro`, `el`, `tr`, `uk`, `vi`, `th`, `he`, `fa`, `hu`, `ca`, `bg`, `et`, `sw`, `sr`, `sr-latn`, `id`, `ms`, `fil`, `pt`, `bn`, `gu`, `mr`, `pa`, `ta`, `te`, `kn`, `ml`, `ne`, `ur`, `am`, `as`, `bho`, `ceb`, `jv`, `kk`, `mai`, `my`, `ps`, `sd`, `su`, `yo`, `mi`, `ht`, `hy`, `rw`. `_` works like `-` (`pt_BR`, `zh_Hans`), and a region such as `de-AT` uses its language. Other ISO 639 codes are accepted and drawn in English, dates and numbers included. Case does not matter. A `custom_title` is drawn as given. Error messages stay in English. |
 | `days` | `31` | Whole number, 1 to 365, ending today (UTC). |
 | `from`, `to` | | `YYYY-MM-DD`, inclusive, both required. Replace `days`. Must fall inside the last 365 days. |
 | `area` | `false` | Fill under the line. |

@@ -1301,18 +1301,6 @@ select.input { appearance: auto; }
                             <span class="control__label">Language</span>
                             <select class="input" id="locale">
                                 <option value="">English</option>
-                                <option value="hi">हिन्दी</option>
-                                <option value="es">Español</option>
-                                <option value="fr">Français</option>
-                                <option value="de">Deutsch</option>
-                                <option value="pt-br">Português (Brasil)</option>
-                                <option value="it">Italiano</option>
-                                <option value="ru">Русский</option>
-                                <option value="ja">日本語</option>
-                                <option value="kr">한국어</option>
-                                <option value="cn">简体中文</option>
-                                <option value="zh-tw">繁體中文</option>
-                                <option value="ar">العربية</option>
                             </select>
                         </label>
                     </div>
@@ -2250,7 +2238,21 @@ el.copyButton.addEventListener('click', async () => {
 
 el.from.max = today();
 el.to.max = today();
+// The card's translated languages come from the server, see /locales?card=
+// The first one is the default, so it adds nothing to the card URL.
+const loadLocales = async () => {
+    try {
+        const locales = await (await fetch('/locales?card=graph')).json();
+        el.locale.replaceChildren(
+            ...locales.map((l, i) => new Option(l.name, i === 0 ? '' : l.id)),
+        );
+    } catch {
+        // the dropdown keeps English
+    }
+};
+
 const init = async () => {
+    await loadLocales();
     try {
         // The graph's own themes: every card has its list, see /themes?card=
         const response = await fetch('/themes?card=graph');

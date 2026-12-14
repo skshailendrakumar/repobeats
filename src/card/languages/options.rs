@@ -25,7 +25,7 @@
 //! the user owns. The card of one repository ignores them.
 
 use super::{
-    locale::{LOCALES, LanguagesLocale},
+    locale::{LANGUAGE_LOCALES, LanguagesLocale},
     theme::LanguageTheme,
 };
 use crate::card::{FILL_HINT, Fill, colors::Rgb};
@@ -138,7 +138,7 @@ impl Default for LanguagesOptions {
     fn default() -> Self {
         Self {
             theme: LanguageTheme::default(),
-            locale: &LOCALES[0],
+            locale: &LANGUAGE_LOCALES[0],
             layout: LanguageLayout::default(),
             count: None,
             hide: Vec::new(),

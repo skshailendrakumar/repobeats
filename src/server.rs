@@ -36,6 +36,7 @@
 //! stars, commits, followers and more) and `/trophy` alone the page that builds
 //! it.
 //!
+//! `GET /locales?card=graph|languages` lists the translated languages of a card.
 //! `GET /themes?card=graph|languages|overview|streak|stats|pin|gist|trophy` lists the themes of one card.
 //! Every card has its own list (`GRAPH_THEMES`, `LANGUAGE_THEMES`,
 //! `STREAK_THEMES`, `STATS_THEMES`, `PIN_THEMES`, `GIST_THEMES`, `TROPHY_THEMES`,
@@ -70,14 +71,15 @@ use chrono::{Duration as Days, NaiveDate, Utc};
 use repobeats::{
     card::{
         ACTIVITY_THEMES, ActivityTheme, CONTRIBUTORS_THEMES, CardKind, CardOptions, CardRenderer,
-        CardSize, ColorScheme, ContributorsTheme, GIST_THEMES, GRAPH_THEMES, GistData, GistOptions,
-        GraphOptions, LANGUAGE_THEMES, LanguagesOptions, LanguagesSubject, OVERVIEW_THEMES,
-        OverviewTheme, PIN_THEMES, PeriodDays, PinData, PinOptions, STATS_THEMES, STREAK_THEMES,
-        StatsOptions, StreakOptions, SvgCardRenderer, TROPHY_THEMES, TrophyData, TrophyOptions,
-        UserStats, activity_theme_ids, compute_streak, contributors_theme_ids, graph_dates,
-        overview_theme_ids, parse_activity_theme, parse_contributors_theme, parse_gist_id,
-        parse_overview_theme, render_contributors, render_gist, render_graph, render_graph_error,
-        render_languages, render_overview, render_pin, render_stats, render_streak, render_trophy,
+        CardSize, ColorScheme, ContributorsTheme, GIST_THEMES, GRAPH_LOCALES, GRAPH_THEMES,
+        GistData, GistOptions, GraphOptions, LANGUAGE_LOCALES, LANGUAGE_THEMES, LanguagesOptions,
+        LanguagesSubject, OVERVIEW_THEMES, OverviewTheme, PIN_THEMES, PeriodDays, PinData,
+        PinOptions, STATS_THEMES, STREAK_THEMES, StatsOptions, StreakOptions, SvgCardRenderer,
+        TROPHY_THEMES, TrophyData, TrophyOptions, UserStats, activity_theme_ids, compute_streak,
+        contributors_theme_ids, graph_dates, overview_theme_ids, parse_activity_theme,
+        parse_contributors_theme, parse_gist_id, parse_overview_theme, render_contributors,
+        render_gist, render_graph, render_graph_error, render_languages, render_overview,
+        render_pin, render_stats, render_streak, render_trophy,
     },
     collector::Collector,
     domain::{RepositoryName, parse_username},
@@ -1098,6 +1100,43 @@ async fn page() -> Html<&'static str> {
     Html(PAGE.as_str())
 }
 
+/// The translated languages of one card as JSON, so its page can fill the
+/// Language dropdown: `GET /locales?card=graph` (the default) or `languages`.
+async fn locales(RawQuery(query): RawQuery) -> Response {
+    let query = query.unwrap_or_default();
+    let card = form_urlencoded::parse(query.as_bytes())
+        .find(|(key, _)| key.eq_ignore_ascii_case("card"))
+        .map(|(_, value)| value.trim().to_ascii_lowercase())
+        .filter(|value| !value.is_empty());
+    let found = match card.as_deref() {
+        None | Some("graph") => locales_of(GRAPH_LOCALES.iter().map(|l| (l.id, l.name))),
+        Some("languages") => locales_of(LANGUAGE_LOCALES.iter().map(|l| (l.id, l.name))),
+        Some(other) => {
+            let error = invalid("card", other, "use graph or languages");
+            return (
+                StatusCode::BAD_REQUEST,
+                [(header::CONTENT_TYPE, "application/json")],
+                serde_json::json!({ "error": error.to_string() }).to_string(),
+            )
+                .into_response();
+        }
+    };
+    (
+        [
+            (header::CONTENT_TYPE, "application/json"),
+            (header::CACHE_CONTROL, "public, max-age=3600"),
+        ],
+        found.to_string(),
+    )
+        .into_response()
+}
+
+fn locales_of(locales: impl Iterator<Item = (&'static str, &'static str)>) -> serde_json::Value {
+    locales
+        .map(|(id, name)| serde_json::json!({ "id": id, "name": name }))
+        .collect()
+}
+
 /// The themes of one card as JSON, so its page can show them as swatches.
 /// `GET /themes?card=graph` (the default), `languages`, `overview`, `activity`
 /// or `contributors`. Each card's list lives in its own folder under `src/card/`.
@@ -1329,6 +1368,7 @@ async fn main() -> Result<()> {
     });
     let router = Router::new()
         .route("/", get(page))
+        .route("/locales", get(locales))
         .route("/graph", get(graph))
         .route("/languages", get(languages))
         .route("/overview", get(overview))
