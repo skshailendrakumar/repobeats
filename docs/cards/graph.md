@@ -36,6 +36,7 @@ To serve the graph over HTTP and embed a URL instead, see [Graph server](../grap
 
 | Parameter | Default | Notes |
 | --- | --- | --- |
+| `locale` | `en` | Language of the title, axis titles, summary row and dates: `en`, `hi`, `es`, `fr`, `de`, `pt-br`, `it`, `ru`, `ja`, `kr`, `cn`, `zh-tw`, `ar`, in any case. A `custom_title` is drawn as given. Error messages stay in English. |
 | `days` | `31` | Whole number, 1 to 365, ending today (UTC). |
 | `from`, `to` | | `YYYY-MM-DD`, inclusive, both required. Replace `days`. Must fall inside the last 365 days. |
 | `area` | `false` | Fill under the line. |

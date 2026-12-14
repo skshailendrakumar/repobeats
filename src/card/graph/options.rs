@@ -5,6 +5,7 @@
 //! | Parameter      | Meaning                                              | Default          |
 //! | -------------- | ---------------------------------------------------- | ---------------- |
 //! | `theme`        | One of the graph's own themes, see [`super::GRAPH_THEMES`] | `github`   |
+//! | `locale`       | Language of the card's words and dates, see [`super::GraphLocale`] | `en` |
 //! | `days`         | Days to plot, 1 to 365                               | `31`             |
 //! | `from`, `to`   | `YYYY-MM-DD` range, inclusive. Wins over `days`      |                  |
 //! | `area`         | Fill under the line                                  | `false`          |
@@ -22,7 +23,10 @@
 
 use chrono::NaiveDate;
 
-use super::theme::GraphTheme;
+use super::{
+    locale::{GraphLocale, LOCALES},
+    theme::GraphTheme,
+};
 use crate::card::{FILL_HINT, Fill, Gradient, colors::Rgb};
 use crate::params::{ParamError, invalid, parse_bool};
 
@@ -99,6 +103,7 @@ pub struct GraphOptions {
     /// The graph's own theme. The repository cards each have a list of their
     /// own.
     pub theme: GraphTheme,
+    pub locale: &'static GraphLocale,
     pub range: GraphRange,
     pub area: bool,
     pub grid: bool,
@@ -118,6 +123,7 @@ impl Default for GraphOptions {
     fn default() -> Self {
         Self {
             theme: GraphTheme::default(),
+            locale: &LOCALES[0],
             range: GraphRange::Last(DEFAULT_DAYS),
             area: false,
             grid: true,
@@ -169,6 +175,11 @@ impl GraphOptions {
                 "theme" => {
                     options.theme = GraphTheme::parse(value).ok_or_else(|| {
                         invalid("theme", value, &format!("use {}", GraphTheme::id_list()))
+                    })?;
+                }
+                "locale" => {
+                    options.locale = GraphLocale::parse(value).ok_or_else(|| {
+                        invalid("locale", value, &format!("use {}", GraphLocale::id_list()))
                     })?;
                 }
                 "days" => {

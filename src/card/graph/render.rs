@@ -22,6 +22,7 @@ use crate::card::render::{BASE_STYLE, Palette, ellipsize, style};
 use crate::{
     card::CardSize,
     card::Rgb,
+    card::graph::locale::GraphLocale,
     card::graph::options::{Background, GraphColors, GraphOptions, GraphRange, LabelMode},
     card::graph::theme::GraphTheme,
     model::ContributionCalendar,
@@ -37,6 +38,7 @@ const PAD_BOTTOM: f64 = 20.0;
 const PAD_LEFT: f64 = 20.0;
 const Y_OFFSET: f64 = 70.0;
 const X_OFFSET: f64 = 50.0;
+const SIDEWAYS_EXTRA: f64 = 30.0;
 /// Closest two value-axis ticks may be (the reference's `scaleMinSpace`).
 const SCALE_MIN_SPACE: f64 = 20.0;
 /// Rough widths of one title (20px, 600 weight) and summary (14px) character,
@@ -155,12 +157,20 @@ pub fn render_graph(
     let colors = Colors::resolve(&base, &graph.colors, graph.hide_border);
     let height = f64::from(graph.height);
     let count = days.len();
+    let locale = graph.locale;
 
     // Drawing area: (x1, y1) is the bottom left, (x2, y2) the top right.
     let x1 = PAD_LEFT + Y_OFFSET;
     let x2 = (WIDTH - PAD_RIGHT).max(x1 + 1.0);
     let y2 = PAD_TOP;
-    let y1 = (height - PAD_BOTTOM - X_OFFSET).max(y2 + 1.0);
+    // Translated dates written sideways can be longer than `Nov 9`, so they
+    // get more room between the plot and the axis title.
+    let extra = if graph.labels == LabelMode::Sideways && !locale.is_english() {
+        SIDEWAYS_EXTRA
+    } else {
+        0.0
+    };
+    let y1 = (height - PAD_BOTTOM - X_OFFSET - extra).max(y2 + 1.0);
     let x_length = x2 - x1;
     let y_length = y1 - y2;
 
@@ -178,12 +188,9 @@ pub fn render_graph(
     if !graph.hide_title {
         let title = match &graph.title {
             Some(title) => ellipsize(title, TITLE_LIMIT),
-            None => format!(
-                "{}'s Contribution Graph",
-                calendar.name.as_deref().unwrap_or(&calendar.login)
-            ),
+            None => locale.title(calendar.name.as_deref().unwrap_or(&calendar.login)),
         };
-        title_half_width = title.chars().count() as f64 * TITLE_CHAR_WIDTH / 2.0;
+        title_half_width = text_units(&title) * TITLE_CHAR_WIDTH / 2.0;
         text(
             &mut body,
             Anchor::Middle,
@@ -197,8 +204,8 @@ pub fn render_graph(
     // Summary row: the total for the plotted days and their date range. It
     // sits at the right of the title row, or under a title too long to share it.
     if !graph.hide_summary {
-        let summary = summary_text(&days);
-        let width = summary.chars().count() as f64 * SUMMARY_CHAR_WIDTH;
+        let summary = summary_text(&days, locale);
+        let width = text_units(&summary) * SUMMARY_CHAR_WIDTH;
         let fits = WIDTH / 2.0 + title_half_width + 24.0 < x2 - width;
         let (anchor, position) = if fits || graph.hide_title {
             (Anchor::End, (x2, 42.0))
@@ -244,13 +251,13 @@ pub fn render_graph(
                 (x - 4.5, y1 + 20.0),
                 "sans label",
                 &colors.text,
-                &short_date(date, false),
+                &locale.date(date, false),
             ),
             LabelMode::Sideways => sideways_text(
                 &mut labels,
                 (x + 4.0, y1 + 8.0),
                 &colors.text,
-                &short_date(date, false),
+                &locale.date(date, false),
             ),
         }
     }
@@ -316,23 +323,26 @@ pub fn render_graph(
             r#"<line x1="{x:.2}" y1="{y:.2}" x2="{:.2}" y2="{y:.2}" class="ct-point" stroke="{}"><title>{}: {value}</title></line>"#,
             x + 0.01,
             colors.point,
-            short_date(*date, false),
+            locale.date(*date, false),
         );
     }
     let _ = write!(body, "<g>{series}</g><g>{labels}</g>");
 
     // Axis titles.
     if !graph.hide_axis_titles {
-        let node = Text::new("Days")
+        let node = Text::new(locale.isolate(locale.days.to_owned()))
             .set("x", format!("{:.2}", PAD_LEFT + Y_OFFSET + x_length / 2.0))
-            .set("y", format!("{:.2}", PAD_TOP + y_length + X_OFFSET))
+            .set(
+                "y",
+                format!("{:.2}", PAD_TOP + y_length + X_OFFSET + extra * 1.5),
+            )
             .set("class", "sans label")
             .set("fill", colors.text.as_str())
             .set("dominant-baseline", "text-after-edge")
             .set("text-anchor", "middle");
         body.push_str(&node.to_string());
         let (tx, ty) = (PAD_LEFT, PAD_TOP + y_length / 2.0);
-        let node = Text::new("Contributions")
+        let node = Text::new(locale.isolate(locale.contributions.to_owned()))
             .set("x", format!("{tx:.2}"))
             .set("y", format!("{ty:.2}"))
             .set("class", "sans label")
@@ -364,7 +374,11 @@ pub fn render_graph(
     let (size_width, _) = card.size.dimensions();
     let pixel_width = (f64::from(size_width) * WIDTH / f64::from(medium_width)).round() as u32;
     let pixel_height = (f64::from(pixel_width) * height / WIDTH).round() as u32;
-    Ok(Document::new()
+    let mut document = Document::new();
+    if !locale.is_english() {
+        document = document.set("xml:lang", locale.tag);
+    }
+    Ok(document
         .set("width", pixel_width)
         .set("height", pixel_height)
         .set("viewBox", (0, 0, 1200, graph.height))
@@ -601,43 +615,37 @@ fn bounds(axis_length: f64, mut high: f64, mut low: f64, scale_min_space: f64) -
 }
 
 /// `520 contributions · Aug 23 – Nov 20`: the total of the plotted days and
-/// their first and last date (with the year when the range spans years).
-fn summary_text(days: &[(NaiveDate, u32)]) -> String {
+/// their first and last date (with the year when the range spans years), in
+/// the words of `locale`.
+fn summary_text(days: &[(NaiveDate, u32)], locale: &GraphLocale) -> String {
     let total = days.iter().map(|(_, count)| u64::from(*count)).sum::<u64>();
-    let digits = total.to_string();
-    let mut grouped = String::new();
-    for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index) % 3 == 0 {
-            grouped.push(',');
-        }
-        grouped.push(digit);
-    }
-    let noun = if total == 1 {
-        "contribution"
-    } else {
-        "contributions"
-    };
+    let count = locale.count(total);
     let (Some((first, _)), Some((last, _))) = (days.first(), days.last()) else {
-        return format!("{grouped} {noun}");
+        return locale.isolate(count);
     };
     let years = first.year() != last.year();
+    let first_date = locale.date(*first, years);
     if first == last {
-        return format!("{grouped} {noun} · {}", short_date(*first, years));
+        return locale.isolate(format!("{count} · {first_date}"));
     }
-    format!(
-        "{grouped} {noun} · {} – {}",
-        short_date(*first, years),
-        short_date(*last, years)
-    )
+    locale.isolate(format!(
+        "{count} · {first_date} – {}",
+        locale.date(*last, years)
+    ))
 }
 
-/// `Nov 3`, or `Nov 3 '25` when the range spans years.
-fn short_date(date: NaiveDate, with_year: bool) -> String {
-    if with_year {
-        date.format("%b %-d '%y").to_string()
-    } else {
-        date.format("%b %-d").to_string()
-    }
+/// How many Latin characters wide `text` is, roughly: Chinese, Japanese and
+/// Korean characters take about two, and marks that sit on a letter none.
+fn text_units(text: &str) -> f64 {
+    text.chars()
+        .map(|c| match u32::from(c) {
+            0x0900..=0x0903 | 0x093a..=0x094f | 0x0610..=0x061a | 0x064b..=0x065f => 0.0,
+            0x2066..=0x2069 => 0.0,
+            0x1100..=0x11ff | 0x2e80..=0x9fff | 0xac00..=0xd7a3 | 0xf900..=0xfaff => 1.8,
+            0xff00..=0xff60 => 1.8,
+            _ => 1.0,
+        })
+        .sum()
 }
 
 /// One piece of a drawn path.
