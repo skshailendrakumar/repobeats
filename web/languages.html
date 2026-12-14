@@ -1283,6 +1283,27 @@ select.input { appearance: auto; }
                     </div>
 
                     <div class="group">
+                        <label class="control">
+                            <span class="control__label">Language</span>
+                            <select class="input" id="locale">
+                                <option value="">English</option>
+                                <option value="hi">हिन्दी</option>
+                                <option value="es">Español</option>
+                                <option value="fr">Français</option>
+                                <option value="de">Deutsch</option>
+                                <option value="pt-br">Português (Brasil)</option>
+                                <option value="it">Italiano</option>
+                                <option value="ru">Русский</option>
+                                <option value="ja">日本語</option>
+                                <option value="kr">한국어</option>
+                                <option value="cn">简体中文</option>
+                                <option value="zh-tw">繁體中文</option>
+                                <option value="ar">العربية</option>
+                            </select>
+                        </label>
+                    </div>
+
+                    <div class="group">
                         <span class="group__title">Layout</span>
                         <label class="control">
                             <span class="control__label">Style</span>
@@ -1448,6 +1469,7 @@ const el = {
     themeList: $('theme-list'),
     animate: $('animate'),
     layout: $('layout'),
+    locale: $('locale'),
     width: $('width'),
     widthValue: $('width-value'),
     hideTitle: $('hide-title'),
@@ -1545,6 +1567,7 @@ const cardUrl = (forPreview) => {
     // the first theme of the server's list is the default
     if (state.theme !== THEMES[0]) params.push(`theme=${state.theme.id}`);
     if (el.layout.value !== 'normal') params.push(`layout=${el.layout.value}`);
+    if (el.locale.value) params.push(`locale=${el.locale.value}`);
     if (el.width.value !== '300') params.push(`card_width=${el.width.value}`);
     if (el.hideTitle.checked) params.push('hide_title=true');
     if (el.hideBorder.checked) params.push('hide_border=true');
@@ -1887,7 +1910,7 @@ el.animate.addEventListener('change', onChange);
 document.querySelectorAll('input[name="rank"]').forEach((input) =>
     input.addEventListener('change', onChange),
 );
-[el.layout, el.hideTitle, el.hideBorder, el.hideProgress, el.bytes].forEach((input) =>
+[el.layout, el.locale, el.hideTitle, el.hideBorder, el.hideProgress, el.bytes].forEach((input) =>
     input.addEventListener('change', onChange),
 );
 el.width.addEventListener('input', () => {

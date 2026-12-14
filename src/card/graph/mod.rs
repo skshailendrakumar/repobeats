@@ -3,14 +3,17 @@
 //! - `theme.rs`: the graph's own themes ([`GRAPH_THEMES`], 38 of them)
 //! - `options.rs`: the options read from a query ([`GraphOptions`])
 //! - `render.rs`: the SVG ([`render_graph`])
+//! - `locale.rs`: the words and date formats ([`GraphLocale`], `locale=`)
 //!
 //! The data comes from `Collector::contributions` in `src/collector.rs` and
 //! the HTTP side from `src/server.rs` and `web/index.html`.
 
+mod locale;
 mod options;
 mod render;
 mod theme;
 
+pub use locale::GraphLocale;
 pub use options::{Background, GraphColors, GraphOptions, GraphRange, LabelMode};
 pub use render::{GraphError, graph_dates, render_error as render_graph_error, render_graph};
 pub use theme::{GRAPH_THEMES, GraphTheme};

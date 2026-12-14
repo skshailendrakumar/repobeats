@@ -5,6 +5,7 @@
 //! | Name           | Meaning                                                        | Default  |
 //! |----------------|----------------------------------------------------------------|----------|
 //! | `theme`        | One of the card's own themes, see [`super::LANGUAGE_THEMES`]   | `default`|
+//! | `locale`       | Language of the card's words, see [`super::LanguagesLocale`]   | `en`     |
 //! | `layout`       | `normal` (`list`), `compact` (`bar`), `donut`, `donut-vertical` or `pie` | `normal` |
 //! | `langs_count`  | Languages shown, 1 to 20                                        | by layout|
 //! | `hide`         | Comma-separated languages to leave out                          | none     |
@@ -23,7 +24,10 @@
 //! profile (`?user=name`), which adds up the languages of all the repositories
 //! the user owns. The card of one repository ignores them.
 
-use super::theme::LanguageTheme;
+use super::{
+    locale::{LOCALES, LanguagesLocale},
+    theme::LanguageTheme,
+};
 use crate::card::{FILL_HINT, Fill, colors::Rgb};
 use crate::params::{ParamError, invalid};
 
@@ -111,6 +115,7 @@ pub struct ColorOverrides {
 pub struct LanguagesOptions {
     /// The card's own theme. It is not the graph's, nor another card's.
     pub theme: LanguageTheme,
+    pub locale: &'static LanguagesLocale,
     pub layout: LanguageLayout,
     /// `None` for the layout's default.
     pub count: Option<usize>,
@@ -133,6 +138,7 @@ impl Default for LanguagesOptions {
     fn default() -> Self {
         Self {
             theme: LanguageTheme::default(),
+            locale: &LOCALES[0],
             layout: LanguageLayout::default(),
             count: None,
             hide: Vec::new(),
@@ -222,6 +228,15 @@ impl LanguagesOptions {
                 "theme" => {
                     options.theme = LanguageTheme::parse(value).ok_or_else(|| {
                         invalid("theme", value, &format!("use {}", LanguageTheme::id_list()))
+                    })?;
+                }
+                "locale" => {
+                    options.locale = LanguagesLocale::parse(value).ok_or_else(|| {
+                        invalid(
+                            "locale",
+                            value,
+                            &format!("use {}", LanguagesLocale::id_list()),
+                        )
                     })?;
                 }
                 "layout" => {

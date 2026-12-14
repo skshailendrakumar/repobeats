@@ -12,7 +12,10 @@ use std::f64::consts::PI;
 use std::fmt::Write as _;
 
 use crate::{
-    card::{CardOptions, ColorScheme, LanguageLayout, LanguagesOptions, Rgb, StatsFormat},
+    card::{
+        CardOptions, ColorScheme, LanguageLayout, LanguagesLocale, LanguagesOptions, Rgb,
+        StatsFormat,
+    },
     domain::RepositoryName,
 };
 
@@ -37,20 +40,13 @@ impl<'a> From<&'a RepositoryName> for LanguagesSubject<'a> {
 
 impl LanguagesSubject<'_> {
     /// What a screen reader is told the card shows.
-    fn description(&self) -> String {
+    fn description(&self, locale: &LanguagesLocale) -> String {
         match self {
-            Self::Repository(repository) => format!("Languages used in {repository}"),
+            Self::Repository(repository) => locale.repository(&repository.to_string()),
             Self::User {
                 login,
                 repositories,
-            } => {
-                let noun = if *repositories == 1 {
-                    "repository"
-                } else {
-                    "repositories"
-                };
-                format!("Languages used by {login} across {repositories} {noun}")
-            }
+            } => locale.user(login, *repositories),
         }
     }
 }
@@ -168,6 +164,20 @@ fn measure_text(text: &str, font_size: f64) -> f64 {
         .map(|c| WIDTHS.get(c as usize).copied().unwrap_or(AVERAGE))
         .sum::<f64>()
         * font_size
+}
+
+/// Width of the bold 18px title. Unlike [`measure_text`], it counts Chinese,
+/// Japanese and Korean characters as a full square.
+fn title_width(title: &str) -> f64 {
+    title
+        .chars()
+        .map(|c| match u32::from(c) {
+            0x2066..=0x2069 => 0.0,
+            0x0900..=0x0903 | 0x093a..=0x094f | 0x064b..=0x065f => 0.0,
+            0x1100..=0x11ff | 0x2e80..=0x9fff | 0xac00..=0xd7a3 | 0xff00..=0xff60 => 18.0,
+            _ => measure_text(c.encode_utf8(&mut [0; 4]), 18.0) * 1.08,
+        })
+        .sum()
 }
 
 // ------------------------------------------------------------------ colors
@@ -550,6 +560,7 @@ pub fn render_languages<'a>(
     card: &LanguagesOptions,
 ) -> String {
     let subject = subject.into();
+    let locale = card.locale;
     let colors = Colors::resolve(&options, card);
     let langs: Vec<Lang<'_>> = languages
         .iter()
@@ -579,8 +590,9 @@ pub fn render_languages<'a>(
         (
             COMPACT_BASE_HEIGHT,
             format!(
-                "<text x=\"{x}\" y=\"11\" class=\"stat bold\" fill=\"{}\">No languages data.</text>",
-                esc(&colors.text)
+                "<text x=\"{x}\" y=\"11\" class=\"stat bold\" fill=\"{}\">{}</text>",
+                esc(&colors.text),
+                esc(&locale.no_data())
             ),
         )
     } else {
@@ -618,8 +630,19 @@ pub fn render_languages<'a>(
         height
     };
 
-    let title = card.title.as_deref().unwrap_or("Most Used Languages");
-    let description = subject.description();
+    let default_title = locale.title();
+    let title = card.title.as_deref().unwrap_or(&default_title);
+    // A translated title longer than the card is narrowed to fit.
+    let room = width - PADDING * 2.0;
+    let fit = if card.title.is_none() && !locale.is_english() && title_width(title) > room {
+        format!(
+            " textLength=\"{}\" lengthAdjust=\"spacingAndGlyphs\"",
+            num(room)
+        )
+    } else {
+        String::new()
+    };
+    let description = subject.description(locale);
     let body_top = if card.hide_title { PADDING } else { 55.0 };
     let wrapped = if round && !langs.is_empty() {
         body
@@ -629,9 +652,14 @@ pub fn render_languages<'a>(
     let mut svg = String::new();
     let _ = write!(
         svg,
-        "<svg width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-labelledby=\"titleId descId\">",
+        "<svg{lang} width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-labelledby=\"titleId descId\">",
         w = num(width),
         h = num(height),
+        lang = if locale.is_english() {
+            String::new()
+        } else {
+            format!(" xml:lang=\"{}\"", locale.tag)
+        },
     );
     let comment = match &options.colors {
         Some(scheme) => scheme.describe(),
@@ -668,7 +696,7 @@ pub fn render_languages<'a>(
     if !card.hide_title {
         let _ = write!(
             svg,
-            "<g data-testid=\"card-title\" transform=\"translate({PADDING}, 35)\"><text x=\"0\" y=\"0\" class=\"header\" data-testid=\"header\">{}</text></g>",
+            "<g data-testid=\"card-title\" transform=\"translate({PADDING}, 35)\"><text x=\"0\" y=\"0\" class=\"header\" data-testid=\"header\"{fit}>{}</text></g>",
             esc(title)
         );
     }

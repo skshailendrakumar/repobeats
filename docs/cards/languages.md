@@ -40,6 +40,7 @@ Given as `languages_options` in the action (a query string), `--languages-option
 |--------|---------|---------|
 | `theme` | A theme of this card, see [Themes](#themes) | `default` |
 | `layout` | See the table above | `normal` |
+| `locale` | Language of the title, the "no data" line and the screen reader description: `en`, `hi`, `es`, `fr`, `de`, `pt-br`, `it`, `ru`, `ja`, `kr`, `cn`, `zh-tw`, `ar`. Language names stay as they are. A translated title too long for the card is narrowed to fit. | `en` |
 | `langs_count` | Languages shown, 1 to 20 | by layout |
 | `hide` | Languages to leave out, comma separated | none |
 | `hide_progress` | Compact layout without the bar and without percentages | `false` |

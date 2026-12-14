@@ -114,7 +114,7 @@ counts on the user's contribution calendar). It takes --user (no --repo) and
 needs a token. The graph has its own list of themes, so --theme is read from
 that list for it (light, dark, github-dimmed, dracula, nord, tokyo-night,
 solarized-light today). Its extra options go in --graph-options as a URL query
-string (theme, days, from, to, area, grid, smooth, hide_title, custom_title,
+string (theme, locale, days, from, to, area, grid, smooth, hide_title, custom_title,
 hide_border, radius, height, bg_color, border_color, color, title_color, line,
 point, area_color).";
 
