@@ -20,13 +20,13 @@
 //! | `number_format` | `short` (`1.2k`) or `long` (`1234`) | `short` |
 //! | `number_precision` | Decimals of a short number, 0 to 2 | automatic |
 //! | `rank_icon` | `default` (the letter), `github` or `percentile` | `default` |
-//! | `locale` | Only `en` is available | `en` |
+//! | `locale` | A language code, see `locale.rs` | `en` |
 //! | `title_color`, `ring_color`, `icon_color`, `text_color`, `bg_color`, `border_color` | Replace one color of the theme: hex (3, 4, 6 or 8 digits). `bg_color` can be a gradient `angle,hex,hex` | theme |
 //!
 //! `animate` and `disable_animations` are read with the other cards' options
 //! (see [`crate::card::CardOptions`]), not here.
 
-use super::theme::StatsTheme;
+use super::{locale::parse_stats_locale, theme::StatsTheme};
 use crate::params::{ParamError, invalid};
 
 /// Card width never goes above this, in pixels.
@@ -145,6 +145,8 @@ pub struct StatsColors {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct StatsOptions {
+    /// An id from `locale.rs`.
+    pub locale: &'static str,
     pub theme: StatsTheme,
     pub hide: Vec<Stat>,
     pub show: Vec<Stat>,
@@ -169,6 +171,7 @@ pub struct StatsOptions {
 impl Default for StatsOptions {
     fn default() -> Self {
         Self {
+            locale: "en",
             theme: StatsTheme::default(),
             hide: Vec::new(),
             show: Vec::new(),
@@ -406,9 +409,8 @@ impl StatsOptions {
                     };
                 }
                 "locale" => {
-                    if !value.eq_ignore_ascii_case("en") {
-                        return Err(invalid("locale", value, "only en is available"));
-                    }
+                    options.locale = parse_stats_locale(value)
+                        .ok_or_else(|| invalid("locale", value, "use a language code"))?;
                 }
                 other => {
                     let colors = &mut options.colors;
@@ -504,7 +506,8 @@ mod tests {
         assert!(StatsOptions::from_query("number_format=huge").is_err());
         assert_eq!(parse("rank_icon=github").rank_icon, RankIcon::Github);
         assert!(StatsOptions::from_query("rank_icon=star").is_err());
-        assert!(StatsOptions::from_query("locale=de").is_err());
+        assert_eq!(parse("locale=de").locale, "de");
+        assert!(StatsOptions::from_query("locale=xx").is_err());
         assert!(StatsOptions::from_query("locale=en").is_ok());
         assert!(StatsOptions::from_query("show_icons=maybe").is_err());
     }

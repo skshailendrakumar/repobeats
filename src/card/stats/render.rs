@@ -14,10 +14,14 @@ use thiserror::Error;
 use super::{
     data::StatsData,
     icons,
+    locale::StatsLocale,
     options::{NumberFormat, RankIcon, Stat, StatsOptions},
     theme::StatsTheme,
 };
-use crate::card::CardOptions;
+use crate::card::{
+    CardOptions,
+    locale_code::{fit, text_width},
+};
 
 const CARD_MIN_WIDTH: f64 = 287.0;
 const CARD_DEFAULT_WIDTH: f64 = 287.0;
@@ -190,17 +194,18 @@ struct Line {
 }
 
 /// The ` (2024)` after `Total Commits`.
-fn commits_suffix(options: &StatsOptions) -> String {
+fn commits_suffix(options: &StatsOptions, locale: &StatsLocale) -> String {
     if options.include_all_commits {
         String::new()
     } else if let Some(year) = options.commits_year {
         format!(" ({year})")
     } else {
-        " (last year)".to_owned()
+        format!(" ({})", locale.last_year)
     }
 }
 
 fn lines(data: &StatsData, options: &StatsOptions) -> Vec<Line> {
+    let locale = StatsLocale::of(options.locale);
     let precision = options.number_precision;
     let count = |value: u64| {
         if options.number_format == NumberFormat::Long {
@@ -214,20 +219,16 @@ fn lines(data: &StatsData, options: &StatsOptions) -> Vec<Line> {
         .filter(|stat| options.shows(*stat))
         .map(|stat| {
             let (icon, label, value) = match stat {
-                Stat::Stars => (
-                    icons::STAR,
-                    "Total Stars Earned".to_owned(),
-                    data.total_stars,
-                ),
+                Stat::Stars => (icons::STAR, locale.stars.to_owned(), data.total_stars),
                 Stat::Commits => (
                     icons::COMMITS,
-                    format!("Total Commits{}", commits_suffix(options)),
+                    format!("{}{}", locale.commits, commits_suffix(options, locale)),
                     data.total_commits,
                 ),
-                Stat::Prs => (icons::PRS, "Total PRs".to_owned(), data.total_prs),
+                Stat::Prs => (icons::PRS, locale.prs.to_owned(), data.total_prs),
                 Stat::PrsMerged => (
                     icons::PRS_MERGED,
-                    "Total PRs Merged".to_owned(),
+                    locale.prs_merged.to_owned(),
                     data.total_prs_merged,
                 ),
                 Stat::PrsMergedPercentage => {
@@ -238,7 +239,7 @@ fn lines(data: &StatsData, options: &StatsOptions) -> Vec<Line> {
                     return Line {
                         stat,
                         icon: icons::PRS_MERGED_PERCENTAGE,
-                        label: "Merged PRs Percentage".to_owned(),
+                        label: locale.merged_percentage.to_owned(),
                         spoken: percentage.clone(),
                         shown: percentage,
                         unit: Some("%"),
@@ -246,23 +247,23 @@ fn lines(data: &StatsData, options: &StatsOptions) -> Vec<Line> {
                 }
                 Stat::Reviews => (
                     icons::REVIEWS,
-                    "Total PRs Reviewed".to_owned(),
+                    locale.reviews.to_owned(),
                     data.total_reviews,
                 ),
-                Stat::Issues => (icons::ISSUES, "Total Issues".to_owned(), data.total_issues),
+                Stat::Issues => (icons::ISSUES, locale.issues.to_owned(), data.total_issues),
                 Stat::DiscussionsStarted => (
                     icons::DISCUSSIONS_STARTED,
-                    "Total Discussions Started".to_owned(),
+                    locale.discussions_started.to_owned(),
                     data.total_discussions_started,
                 ),
                 Stat::DiscussionsAnswered => (
                     icons::DISCUSSIONS_ANSWERED,
-                    "Total Discussions Answered".to_owned(),
+                    locale.discussions_answered.to_owned(),
                     data.total_discussions_answered,
                 ),
                 Stat::Contribs => (
                     icons::CONTRIBS,
-                    "Contributed to (last year)".to_owned(),
+                    format!("{} ({})", locale.contribs, locale.last_year),
                     data.contributed_to,
                 ),
             };
@@ -279,7 +280,30 @@ fn lines(data: &StatsData, options: &StatsOptions) -> Vec<Line> {
 }
 
 /// One line of the card: the icon, the label and the value.
-fn text_node(line: &Line, index: usize, options: &StatsOptions) -> String {
+/// The room for a label before the values, in pixels.
+const LABEL_ROOM: f64 = 188.0;
+
+/// How far translated cards move the values right, for longer labels.
+fn label_shift(lines: &[Line], locale: &StatsLocale) -> f64 {
+    if locale.is_english() {
+        return 0.0;
+    }
+    let widest = lines
+        .iter()
+        .map(|line| text_width(&line.label, 14.0))
+        .fold(0.0, f64::max);
+    (widest - LABEL_ROOM).clamp(0.0, 100.0).ceil()
+}
+
+fn text_node(line: &Line, index: usize, shift: f64, options: &StatsOptions) -> String {
+    let locale = StatsLocale::of(options.locale);
+    let label = format!("{}:", line.label);
+    // A label that is still too long gets narrower letters.
+    let narrow = if locale.is_english() {
+        String::new()
+    } else {
+        fit(&label, LABEL_ROOM + 100.0, 14.0)
+    };
     let weight = if options.text_bold {
         "bold"
     } else {
@@ -294,12 +318,12 @@ fn text_node(line: &Line, index: usize, options: &StatsOptions) -> String {
     } else {
         String::new()
     };
-    let value_x = if options.show_icons { 140.0 } else { 120.0 } + 79.01;
+    let value_x = if options.show_icons { 140.0 } else { 120.0 } + 79.01 + shift;
     let unit = line.unit.map(|unit| format!(" {unit}")).unwrap_or_default();
     format!(
-        "<g class=\"stagger\" style=\"animation-delay: {}ms\" transform=\"translate(25, 0)\">{icon}<text class=\"stat {weight}\"{label_offset} y=\"12.5\">{}:</text><text class=\"stat {weight}\" x=\"{}\" y=\"12.5\" data-testid=\"{}\">{}{unit}</text></g>",
+        "<g class=\"stagger\" style=\"animation-delay: {}ms\" transform=\"translate(25, 0)\">{icon}<text class=\"stat {weight}\"{label_offset} y=\"12.5\"{narrow}>{}</text><text class=\"stat {weight}\" x=\"{}\" y=\"12.5\" data-testid=\"{}\">{}{unit}</text></g>",
         (index + 3) * 150,
-        esc(&line.label),
+        esc(&locale.text(&label)),
         num(value_x),
         line.stat.id(),
         esc(&line.shown),
@@ -317,10 +341,17 @@ fn circle_offset(value: f64) -> f64 {
 }
 
 fn rank_icon(options: &StatsOptions, data: &StatsData) -> String {
+    let locale = StatsLocale::of(options.locale);
+    let narrow = if locale.is_english() {
+        String::new()
+    } else {
+        fit(locale.top, 64.0, 14.0)
+    };
     match options.rank_icon {
         RankIcon::Github => icons::GITHUB_RANK.to_owned(),
         RankIcon::Percentile => format!(
-            "<text x=\"-5\" y=\"-12\" alignment-baseline=\"central\" dominant-baseline=\"central\" text-anchor=\"middle\" data-testid=\"percentile-top-header\" class=\"rank-percentile-header\">Top</text><text x=\"-5\" y=\"12\" alignment-baseline=\"central\" dominant-baseline=\"central\" text-anchor=\"middle\" data-testid=\"percentile-rank-value\" class=\"rank-percentile-text\">{}%</text>",
+            "<text x=\"-5\" y=\"-12\" alignment-baseline=\"central\" dominant-baseline=\"central\" text-anchor=\"middle\" data-testid=\"percentile-top-header\" class=\"rank-percentile-header\"{narrow}>{}</text><text x=\"-5\" y=\"12\" alignment-baseline=\"central\" dominant-baseline=\"central\" text-anchor=\"middle\" data-testid=\"percentile-rank-value\" class=\"rank-percentile-text\">{}%</text>",
+            esc(&locale.text(locale.top)),
             to_fixed(data.rank.percentile, 1)
         ),
         RankIcon::Default => format!(
@@ -352,6 +383,7 @@ pub fn render_stats(
     options: &StatsOptions,
 ) -> Result<String, StatsError> {
     let colors = Colors::resolve(&options.theme, options);
+    let locale = StatsLocale::of(options.locale);
     let lines = lines(data, options);
     if lines.is_empty() && options.hide_rank {
         return Err(StatsError::NothingToShow);
@@ -381,10 +413,20 @@ pub fn render_stats(
     } else {
         "s"
     };
-    let default_title = if has_lines {
-        format!("{name}'{apostrophe} GitHub Stats")
+    let default_title = if locale.is_english() {
+        if has_lines {
+            format!("{name}'{apostrophe} GitHub Stats")
+        } else {
+            format!("{name}'{apostrophe} GitHub Rank")
+        }
     } else {
-        format!("{name}'{apostrophe} GitHub Rank")
+        let pattern = if has_lines {
+            locale.title
+        } else {
+            locale.rank_title
+        };
+        // The name keeps its own reading order.
+        locale.text(&pattern.replace("{name}", &format!("\u{2068}{name}\u{2069}")))
     };
     let title = options.custom_title.clone().unwrap_or(default_title);
 
@@ -396,20 +438,27 @@ pub fn render_stats(
     } else {
         0.0
     };
+    let shift = label_shift(&lines, locale);
+    let extra = icon_width + shift;
+    let title_width = if locale.is_english() {
+        measure_text(&title, 10.0) * 2.0
+    } else {
+        text_width(&title, 18.0)
+    };
     let min_width = if options.hide_rank {
-        (50.0 + measure_text(&title, 10.0) * 2.0).max(CARD_MIN_WIDTH)
+        (50.0 + title_width).max(CARD_MIN_WIDTH)
     } else if has_lines {
         RANK_CARD_MIN_WIDTH
     } else {
         RANK_ONLY_CARD_MIN_WIDTH
-    } + icon_width;
+    } + extra;
     let default_width = if options.hide_rank {
         CARD_DEFAULT_WIDTH
     } else if has_lines {
         RANK_CARD_DEFAULT_WIDTH
     } else {
         RANK_ONLY_CARD_DEFAULT_WIDTH
-    } + icon_width;
+    } + extra;
     let width = options
         .requested_width()
         .map_or(default_width, f64::from)
@@ -418,9 +467,11 @@ pub fn render_stats(
     // The rank circle keeps its right padding of 70 px on a wide card, and
     // grows its side paddings equally on a narrow one.
     let rank_x = if has_lines {
-        let min_x = RANK_CARD_MIN_WIDTH + icon_width - 70.0;
-        if width > RANK_CARD_DEFAULT_WIDTH {
-            min_x + (RANK_CARD_DEFAULT_WIDTH - min_width) / 2.0 + width - RANK_CARD_DEFAULT_WIDTH
+        let min_x = RANK_CARD_MIN_WIDTH + extra - 70.0;
+        if width > RANK_CARD_DEFAULT_WIDTH + shift {
+            min_x + (RANK_CARD_DEFAULT_WIDTH + shift - min_width) / 2.0 + width
+                - RANK_CARD_DEFAULT_WIDTH
+                - shift
         } else {
             min_x + (width - min_width) / 2.0
         }
@@ -444,7 +495,7 @@ pub fn render_stats(
             stats,
             "<g transform=\"translate(0, {})\">{}</g>",
             num(index as f64 * line_height),
-            text_node(line, index, options)
+            text_node(line, index, shift, options)
         );
     }
 
@@ -469,8 +520,9 @@ pub fn render_stats(
     let _ = write!(svg, "<!-- repobeats stats theme: {} -->", options.theme.id);
     let _ = write!(
         svg,
-        "<title id=\"titleId\">{}, Rank: {}</title><desc id=\"descId\">{}</desc>",
+        "<title id=\"titleId\">{}, {}: {}</title><desc id=\"descId\">{}</desc>",
         esc(&title),
+        esc(locale.rank),
         esc(data.rank.level),
         esc(&spoken)
     );
@@ -493,9 +545,14 @@ pub fn render_stats(
     if !options.hide_title {
         let _ = write!(
             svg,
-            "<g data-testid=\"card-title\" transform=\"translate({}, {})\"><g transform=\"translate(0, 0)\"><text x=\"0\" y=\"0\" class=\"header\" data-testid=\"header\">{}</text></g></g>",
+            "<g data-testid=\"card-title\" transform=\"translate({}, {})\"><g transform=\"translate(0, 0)\"><text x=\"0\" y=\"0\" class=\"header\" data-testid=\"header\"{}>{}</text></g></g>",
             num(PADDING_X),
             num(PADDING_Y),
+            if locale.is_english() {
+                String::new()
+            } else {
+                fit(&title, width - 2.0 * PADDING_X, 18.0)
+            },
             esc(&title)
         );
     }
@@ -508,6 +565,9 @@ pub fn render_stats(
             PADDING_Y + 20.0
         }),
     );
+    if !locale.is_english() {
+        svg = svg.replacen("<svg ", &format!("<svg xml:lang=\"{}\" ", locale.tag), 1);
+    }
     Ok(svg)
 }
 

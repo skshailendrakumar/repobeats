@@ -1198,6 +1198,7 @@ select.input { appearance: auto; }
 .preview--wide img { position: static; width: 100%; height: auto; }
         </style>
         <!-- @mobile -->
+        <!-- @select -->
     </head>
 
     <body>
@@ -1223,6 +1224,15 @@ select.input { appearance: auto; }
                 <div class="controls" aria-label="Customize">
                     <h2>Customize <span class="est">01</span></h2>
                     <p class="hint">The themes and options of github-profile-trophy. The server needs a GitHub token.</p>
+
+                    <div class="group">
+                        <label class="control">
+                            <span class="control__label">Language</span>
+                            <select class="input" id="locale">
+                                <option value="">English</option>
+                            </select>
+                        </label>
+                    </div>
 
                     <!-- Theme -->
                     <div class="group">
@@ -1408,6 +1418,7 @@ const optionParams = () => {
         const value = $(name).value.trim();
         if (value !== '' && value !== fallback) params.push(`${name}=${encodeURIComponent(value)}`);
     }
+    if ($('locale').value) params.push(`locale=${$('locale').value}`);
     if ($('no-bg').checked) params.push('no-bg=true');
     if ($('no-frame').checked) params.push('no-frame=true');
     for (const [id, name] of [['titles', 'title'], ['ranks', 'rank']]) {
@@ -1648,7 +1659,22 @@ el.copyButton.addEventListener('click', async () => {
 
 /* ---------- Init ---------- */
 
+// The card's translated languages come from the server, see /locales?card=
+// The first one is the default, so it adds nothing to the card URL.
+const loadLocales = async () => {
+    try {
+        const locales = await (await fetch('/locales?card=trophy')).json();
+        $('locale').replaceChildren(
+            ...locales.map((l, i) => new Option(l.name, i === 0 ? '' : l.id)),
+        );
+    } catch {
+        // the dropdown keeps English
+    }
+};
+$('locale').addEventListener('change', onChange);
+
 const init = async () => {
+    await loadLocales();
     try {
         const themes = await (await fetch('/themes?card=trophy')).json();
         THEMES = themes.map(themeFromServer);

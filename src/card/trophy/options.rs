@@ -3,6 +3,7 @@
 
 use crate::params::{ParamError, invalid, parse_bool};
 
+use super::locale::parse_trophy_locale;
 use super::theme::{TROPHY_THEMES, TrophyTheme, find_theme};
 
 /// The side of one trophy in pixels.
@@ -16,6 +17,8 @@ pub const MAX_MARGIN: u32 = 500;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TrophyOptions {
+    /// An id from `locale.rs`.
+    pub locale: &'static str,
     pub theme: &'static TrophyTheme,
     /// Trophies per row. `None` (`column=-1`) puts all of them in one row.
     pub columns: Option<u32>,
@@ -34,6 +37,7 @@ pub struct TrophyOptions {
 impl Default for TrophyOptions {
     fn default() -> Self {
         Self {
+            locale: "en",
             theme: &TROPHY_THEMES[0],
             columns: Some(DEFAULT_COLUMNS),
             rows: DEFAULT_ROWS,
@@ -101,6 +105,10 @@ impl TrophyOptions {
                 "margin-h" => options.margin_height = number("margin-h", value, 0, MAX_MARGIN)?,
                 "no-bg" => options.no_background = parse_bool("no-bg", value)?,
                 "no-frame" => options.no_frame = parse_bool("no-frame", value)?,
+                "locale" => {
+                    options.locale = parse_trophy_locale(value)
+                        .ok_or_else(|| invalid("locale", value, "use a language code"))?;
+                }
                 "title" => options.titles.extend(list(value)),
                 "rank" => options.ranks.extend(list(value)),
                 _ => {}

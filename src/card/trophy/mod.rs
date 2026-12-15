@@ -18,12 +18,14 @@
 mod data;
 mod icons;
 mod list;
+mod locale;
 mod options;
 mod render;
 mod theme;
 
 pub use data::{TROPHY_QUERY, TrophyData, TrophyRepository, TrophyStats};
 pub use list::{Trophy, TrophyRank, select_trophies};
+pub use locale::{TROPHY_LOCALES, TrophyLocale, parse_trophy_locale};
 pub use options::{DEFAULT_COLUMNS, DEFAULT_ROWS, MAX_GRID, MAX_MARGIN, PANEL_SIZE, TrophyOptions};
 pub use render::render_trophy;
 pub use theme::{TROPHY_THEMES, TrophyTheme, find_theme as find_trophy_theme};
