@@ -95,18 +95,21 @@ use repobeats::{
 const HEADER: &str = include_str!("../web/partials/header.html");
 const FOOTER: &str = include_str!("../web/partials/footer.html");
 const MOBILE: &str = include_str!("../web/partials/mobile.html");
+const SELECT: &str = include_str!("../web/partials/select.html");
 
 /// A page with its shared parts filled in. A page file holds the comment
 /// `@header NAME` where its top bar goes (`NAME` is its route, `graph` for the
 /// home page, and that link is marked as the current one) and the comment
 /// `@footer` where its footer goes. The comment `@mobile`, last in `<head>`,
-/// brings the rules for small screens.
+/// brings the rules for small screens, and the comment `@select`, also in
+/// `<head>`, turns each `select.input` into the same dropdown as the theme one.
 fn compose(page: &str) -> String {
     const HEADER_OPEN: &str = "<!-- @header ";
     const CLOSE: &str = " -->";
     let mut html = page
         .replace("<!-- @footer -->", FOOTER.trim_end())
-        .replace("<!-- @mobile -->", MOBILE.trim_end());
+        .replace("<!-- @mobile -->", MOBILE.trim_end())
+        .replace("<!-- @select -->", SELECT.trim_end());
     let start = html
         .find(HEADER_OPEN)
         .expect("a page has an @header comment");
