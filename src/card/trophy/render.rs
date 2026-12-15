@@ -4,12 +4,13 @@ use std::fmt::Write as _;
 
 use chrono::{DateTime, Utc};
 
-use crate::card::options::CardOptions;
+use crate::card::{locale_code::fit, options::CardOptions};
 
 use super::{
     data::TrophyData,
     icons::{CUP_PATHS, LAUREL_PATHS, LAUREL_TRANSFORM},
     list::{Trophy, TrophyRank, select_trophies},
+    locale::TrophyLocale,
     options::{PANEL_SIZE, TrophyOptions},
     theme::TrophyTheme,
 };
@@ -56,7 +57,12 @@ pub fn render_trophy(
         panel(&mut svg, trophy, (x, y), card.animate, options);
     }
     svg.push_str("</svg>");
-    svg
+    let locale = TrophyLocale::of(options.locale);
+    if locale.is_english() {
+        svg
+    } else {
+        svg.replacen("<svg ", &format!("<svg xml:lang=\"{}\" ", locale.tag), 1)
+    }
 }
 
 fn panel(
@@ -77,18 +83,65 @@ fn panel(
         background = theme.background,
     );
     cup(svg, trophy.rank, theme);
+    let locale = TrophyLocale::of(options.locale);
+    let [title, message, detail] = words(trophy, locale);
     for (baseline, font_size, color, text) in [
-        (18, "13", theme.title, trophy.title),
-        (85, "10.5", theme.text, trophy.message),
-        (97, "10", theme.text, trophy.detail.as_str()),
+        (18, 13.0, theme.title, title),
+        (85, 10.5, theme.text, message),
+        (97, 10.0, theme.text, detail),
     ] {
+        let (text, narrow) = if locale.is_english() {
+            (text, String::new())
+        } else {
+            let narrow = fit(&text, 100.0, font_size);
+            (locale.text(&text), narrow)
+        };
         let _ = write!(
             svg,
-            r#"<text x="50%" y="{baseline}" text-anchor="middle" font-family="{FONT}" font-weight="bold" font-size="{font_size}" fill="{color}">{text}</text>"#
+            r#"<text x="50%" y="{baseline}" text-anchor="middle" font-family="{FONT}" font-weight="bold" font-size="{font_size}" fill="{color}"{narrow}>{text}</text>"#
         );
     }
     progress_bar(svg, trophy, theme.next_rank_bar, animate);
     svg.push_str("</svg>");
+}
+
+/// The title, the words under the cup and the last line of a trophy.
+fn words(trophy: &Trophy, locale: &TrophyLocale) -> [String; 3] {
+    if locale.is_english() {
+        return [trophy.title, trophy.message, &trophy.detail].map(str::to_owned);
+    }
+    let title = match trophy.title {
+        "Stars" => locale.stars,
+        "Commits" => locale.commits,
+        "Followers" => locale.followers,
+        "Issues" => locale.issues,
+        "PullRequest" => locale.pulls,
+        "Repositories" => locale.repositories,
+        "Reviews" => locale.reviews,
+        "Experience" => locale.experience,
+        "AllSuperRank" => locale.all_s,
+        "MultiLanguage" => locale.multilingual,
+        "LongTimeUser" => locale.veteran,
+        "AncientUser" => locale.ancient,
+        "OGUser" => locale.pioneer,
+        "Joined2020" => "2020",
+        "Organizations" => locale.organizations,
+        other => other,
+    };
+    // The ranks `SSS` to `C` follow `Secret` in the enum.
+    let message = match trophy.rank {
+        TrophyRank::Secret => locale.secret,
+        TrophyRank::Unknown => locale.unknown,
+        rank => locale.levels[rank as usize - 1],
+    };
+    let detail = match trophy.title {
+        "AllSuperRank" => String::new(),
+        "AncientUser" => locale.before.replace("{y}", "2010"),
+        "OGUser" => locale.joined.replace("{y}", "2008"),
+        "Joined2020" => locale.joined.replace("{y}", "2020"),
+        _ => trophy.detail.clone(),
+    };
+    [title.to_owned(), message.to_owned(), detail]
 }
 
 /// The bar under the score: how close the next rank is.

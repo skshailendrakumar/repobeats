@@ -4,8 +4,9 @@ use chrono::{Duration, NaiveDate};
 use repobeats::{
     card::{
         ACTIVITY_LOCALES, CONTRIBUTORS_LOCALES, CardOptions, GRAPH_LOCALES, GraphOptions,
-        LANGUAGE_LOCALES, LanguagesOptions, LanguagesSubject, OVERVIEW_LOCALES, STREAK_LOCALES,
-        StreakOptions, parse_activity_locale, parse_contributors_locale, parse_overview_locale,
+        LANGUAGE_LOCALES, LanguagesOptions, LanguagesSubject, OVERVIEW_LOCALES, STATS_LOCALES,
+        STREAK_LOCALES, StatsOptions, StreakOptions, TROPHY_LOCALES, TrophyOptions,
+        parse_activity_locale, parse_contributors_locale, parse_overview_locale,
         parse_streak_locale, render_graph, render_languages,
     },
     domain::RepositoryName,
@@ -170,4 +171,19 @@ fn contributors_and_streak_list_every_language() {
         "de"
     );
     assert!(StreakOptions::from_query("locale=xx").is_err());
+}
+
+#[test]
+fn stats_and_trophy_list_every_language() {
+    let stats: Vec<_> = STATS_LOCALES.iter().map(|l| l.id).collect();
+    let trophy: Vec<_> = TROPHY_LOCALES.iter().map(|l| l.id).collect();
+    assert_eq!(stats, IDS);
+    assert_eq!(trophy, IDS);
+    assert_eq!(
+        StatsOptions::from_query("locale=pt_BR").unwrap().locale,
+        "pt-br"
+    );
+    assert_eq!(TrophyOptions::from_query("locale=af").unwrap().locale, "en");
+    assert!(StatsOptions::from_query("locale=xx").is_err());
+    assert!(TrophyOptions::from_query("locale=xx").is_err());
 }

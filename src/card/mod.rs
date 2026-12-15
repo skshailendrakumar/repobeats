@@ -51,9 +51,9 @@ pub use pin::{
 };
 pub use stats::{
     DEFAULT_LINE_HEIGHT, MAX_REPOSITORY_PAGES, NumberFormat, REPOSITORIES_QUERY, Rank, RankIcon,
-    RankInput, RepoStars, RepositoriesPage, STATS_MAX_WIDTH, STATS_THEMES, Stat, StatsColors,
-    StatsData, StatsError, StatsOptions, StatsTheme, USER_QUERY, UserStats, calculate_rank,
-    parse_repositories_page, render_stats,
+    RankInput, RepoStars, RepositoriesPage, STATS_LOCALES, STATS_MAX_WIDTH, STATS_THEMES, Stat,
+    StatsColors, StatsData, StatsError, StatsLocale, StatsOptions, StatsTheme, USER_QUERY,
+    UserStats, calculate_rank, parse_repositories_page, parse_stats_locale, render_stats,
 };
 pub use streak::{
     DEFAULT_HEIGHT, DEFAULT_WIDTH, STREAK_LOCALES, STREAK_THEMES, Streak, StreakColors,
@@ -63,7 +63,7 @@ pub use streak::{
 pub use style::{CardStyle, STYLE_PARAMS};
 pub use trophy::{
     DEFAULT_COLUMNS as TROPHY_DEFAULT_COLUMNS, DEFAULT_ROWS as TROPHY_DEFAULT_ROWS, MAX_GRID,
-    MAX_MARGIN, PANEL_SIZE, TROPHY_QUERY, TROPHY_THEMES, Trophy, TrophyData, TrophyOptions,
-    TrophyRank, TrophyRepository, TrophyStats, TrophyTheme, find_trophy_theme, render_trophy,
-    select_trophies,
+    MAX_MARGIN, PANEL_SIZE, TROPHY_LOCALES, TROPHY_QUERY, TROPHY_THEMES, Trophy, TrophyData,
+    TrophyLocale, TrophyOptions, TrophyRank, TrophyRepository, TrophyStats, TrophyTheme,
+    find_trophy_theme, parse_trophy_locale, render_trophy, select_trophies,
 };

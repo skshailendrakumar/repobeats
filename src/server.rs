@@ -36,7 +36,7 @@
 //! stars, commits, followers and more) and `/trophy` alone the page that builds
 //! it.
 //!
-//! `GET /locales?card=graph|languages|activity|overview|contributors|streak` lists the translated languages of a card.
+//! `GET /locales?card=graph|languages|activity|overview|contributors|streak|stats|trophy` lists the translated languages of a card.
 //! `GET /themes?card=graph|languages|overview|streak|stats|pin|gist|trophy` lists the themes of one card.
 //! Every card has its own list (`GRAPH_THEMES`, `LANGUAGE_THEMES`,
 //! `STREAK_THEMES`, `STATS_THEMES`, `PIN_THEMES`, `GIST_THEMES`, `TROPHY_THEMES`,
@@ -75,10 +75,10 @@ use repobeats::{
         ContributorsTheme, GIST_THEMES, GRAPH_LOCALES, GRAPH_THEMES, GistData, GistOptions,
         GraphOptions, LANGUAGE_LOCALES, LANGUAGE_THEMES, LanguagesOptions, LanguagesSubject,
         OVERVIEW_LOCALES, OVERVIEW_THEMES, OverviewTheme, PIN_THEMES, PeriodDays, PinData,
-        PinOptions, STATS_THEMES, STREAK_LOCALES, STREAK_THEMES, StatsOptions, StreakOptions,
-        SvgCardRenderer, TROPHY_THEMES, TrophyData, TrophyOptions, UserStats, activity_theme_ids,
-        compute_streak, contributors_theme_ids, graph_dates, overview_theme_ids,
-        parse_activity_locale, parse_activity_theme, parse_contributors_locale,
+        PinOptions, STATS_LOCALES, STATS_THEMES, STREAK_LOCALES, STREAK_THEMES, StatsOptions,
+        StreakOptions, SvgCardRenderer, TROPHY_LOCALES, TROPHY_THEMES, TrophyData, TrophyOptions,
+        UserStats, activity_theme_ids, compute_streak, contributors_theme_ids, graph_dates,
+        overview_theme_ids, parse_activity_locale, parse_activity_theme, parse_contributors_locale,
         parse_contributors_theme, parse_gist_id, parse_overview_locale, parse_overview_theme,
         render_contributors, render_gist, render_graph, render_graph_error, render_languages,
         render_overview, render_pin, render_stats, render_streak, render_trophy,
@@ -1118,7 +1118,7 @@ async fn page() -> Html<&'static str> {
 
 /// The translated languages of one card as JSON, so its page can fill the
 /// Language dropdown: `GET /locales?card=graph` (the default), `languages`, `activity`, `overview`,
-/// `contributors` or `streak`.
+/// `contributors`, `streak`, `stats` or `trophy`.
 async fn locales(RawQuery(query): RawQuery) -> Response {
     let query = query.unwrap_or_default();
     let card = form_urlencoded::parse(query.as_bytes())
@@ -1132,11 +1132,13 @@ async fn locales(RawQuery(query): RawQuery) -> Response {
         Some("overview") => locales_of(OVERVIEW_LOCALES.iter().map(|l| (l.id, l.name))),
         Some("contributors") => locales_of(CONTRIBUTORS_LOCALES.iter().map(|l| (l.id, l.name))),
         Some("streak") => locales_of(STREAK_LOCALES.iter().map(|l| (l.id, l.name))),
+        Some("stats") => locales_of(STATS_LOCALES.iter().map(|l| (l.id, l.name))),
+        Some("trophy") => locales_of(TROPHY_LOCALES.iter().map(|l| (l.id, l.name))),
         Some(other) => {
             let error = invalid(
                 "card",
                 other,
-                "use graph, languages, activity, overview, contributors or streak",
+                "use graph, languages, activity, overview, contributors, streak, stats or trophy",
             );
             return (
                 StatusCode::BAD_REQUEST,

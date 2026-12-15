@@ -13,6 +13,7 @@
 
 mod data;
 mod icons;
+mod locale;
 mod options;
 mod rank;
 mod render;
@@ -22,6 +23,7 @@ pub use data::{
     MAX_REPOSITORY_PAGES, REPOSITORIES_QUERY, RepoStars, RepositoriesPage, StatsData, USER_QUERY,
     UserStats, parse_repositories_page,
 };
+pub use locale::{STATS_LOCALES, StatsLocale, parse_stats_locale};
 pub use options::{
     DEFAULT_LINE_HEIGHT, MAX_WIDTH as STATS_MAX_WIDTH, NumberFormat, RankIcon, Stat, StatsColors,
     StatsOptions,
