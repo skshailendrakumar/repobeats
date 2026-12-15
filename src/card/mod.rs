@@ -22,8 +22,9 @@ pub use activity::{
 };
 pub use colors::{COLOR_ROLES, ColorError, ColorScheme, Rgb};
 pub use contributors::{
-    CONTRIBUTORS_THEMES, ContributorsTheme, parse_theme as parse_contributors_theme,
-    render_contributors, theme_ids as contributors_theme_ids,
+    CONTRIBUTORS_LOCALES, CONTRIBUTORS_THEMES, ContributorsLocale, ContributorsTheme,
+    parse_contributors_locale, parse_theme as parse_contributors_theme, render_contributors,
+    theme_ids as contributors_theme_ids,
 };
 pub use fill::{FILL_HINT, Fill, Gradient, MAX_GRADIENT_STOPS};
 pub use gist::{
@@ -55,8 +56,9 @@ pub use stats::{
     parse_repositories_page, render_stats,
 };
 pub use streak::{
-    DEFAULT_HEIGHT, DEFAULT_WIDTH, STREAK_THEMES, Streak, StreakColors, StreakMode, StreakOptions,
-    StreakStats, StreakTheme, compute_streak, counted_days, render_streak,
+    DEFAULT_HEIGHT, DEFAULT_WIDTH, STREAK_LOCALES, STREAK_THEMES, Streak, StreakColors,
+    StreakLocale, StreakMode, StreakOptions, StreakStats, StreakTheme, compute_streak,
+    counted_days, parse_streak_locale, render_streak,
 };
 pub use style::{CardStyle, STYLE_PARAMS};
 pub use trophy::{

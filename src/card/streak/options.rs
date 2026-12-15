@@ -21,7 +21,7 @@
 
 use chrono::Weekday;
 
-use super::{stats::StreakMode, theme::StreakTheme};
+use super::{locale::parse_streak_locale, stats::StreakMode, theme::StreakTheme};
 use crate::params::{ParamError, invalid};
 
 /// Smallest and widest card, in pixels. The smallest also depends on the number
@@ -221,6 +221,8 @@ pub struct StreakOptions {
     pub hide_border: bool,
     pub date_format: Option<String>,
     pub colors: StreakColors,
+    /// An id from `locale.rs`.
+    pub locale: &'static str,
 }
 
 impl Default for StreakOptions {
@@ -240,6 +242,7 @@ impl Default for StreakOptions {
             hide_border: false,
             date_format: None,
             colors: StreakColors::default(),
+            locale: "en",
         }
     }
 }
@@ -370,6 +373,10 @@ impl StreakOptions {
                     options.theme = StreakTheme::parse(value).ok_or_else(|| {
                         invalid("theme", value, &format!("use {}", StreakTheme::id_list()))
                     })?;
+                }
+                "locale" => {
+                    options.locale = parse_streak_locale(value)
+                        .ok_or_else(|| invalid("locale", value, "use a language code"))?;
                 }
                 "mode" => {
                     options.mode = match value.to_ascii_lowercase().as_str() {

@@ -46,3 +46,7 @@ The card contains the GitHub login (or commit author name) of each contributor. 
 ```yaml
     style_options: bg_color=35,4158d0,c850c0&title_color=ffffff
 ```
+
+## Language
+
+`locale=` translates the card. Add it to the card URL on the server, or to `style_options` in the Action. The default is `en`. The server lists the 64 translated codes at `/locales?card=contributors`. Codes work as on [Locales](locales.md). Other language codes are drawn in English. Numbers and contributor names stay as they are.

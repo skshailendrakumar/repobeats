@@ -36,7 +36,7 @@
 //! stars, commits, followers and more) and `/trophy` alone the page that builds
 //! it.
 //!
-//! `GET /locales?card=graph|languages|activity|overview` lists the translated languages of a card.
+//! `GET /locales?card=graph|languages|activity|overview|contributors|streak` lists the translated languages of a card.
 //! `GET /themes?card=graph|languages|overview|streak|stats|pin|gist|trophy` lists the themes of one card.
 //! Every card has its own list (`GRAPH_THEMES`, `LANGUAGE_THEMES`,
 //! `STREAK_THEMES`, `STATS_THEMES`, `PIN_THEMES`, `GIST_THEMES`, `TROPHY_THEMES`,
@@ -70,17 +70,18 @@ use axum::{
 use chrono::{Duration as Days, NaiveDate, Utc};
 use repobeats::{
     card::{
-        ACTIVITY_LOCALES, ACTIVITY_THEMES, ActivityTheme, CONTRIBUTORS_THEMES, CardKind,
-        CardOptions, CardRenderer, CardSize, ColorScheme, ContributorsTheme, GIST_THEMES,
-        GRAPH_LOCALES, GRAPH_THEMES, GistData, GistOptions, GraphOptions, LANGUAGE_LOCALES,
-        LANGUAGE_THEMES, LanguagesOptions, LanguagesSubject, OVERVIEW_LOCALES, OVERVIEW_THEMES,
-        OverviewTheme, PIN_THEMES, PeriodDays, PinData, PinOptions, STATS_THEMES, STREAK_THEMES,
-        StatsOptions, StreakOptions, SvgCardRenderer, TROPHY_THEMES, TrophyData, TrophyOptions,
-        UserStats, activity_theme_ids, compute_streak, contributors_theme_ids, graph_dates,
-        overview_theme_ids, parse_activity_locale, parse_activity_theme, parse_contributors_theme,
-        parse_gist_id, parse_overview_locale, parse_overview_theme, render_contributors,
-        render_gist, render_graph, render_graph_error, render_languages, render_overview,
-        render_pin, render_stats, render_streak, render_trophy,
+        ACTIVITY_LOCALES, ACTIVITY_THEMES, ActivityTheme, CONTRIBUTORS_LOCALES,
+        CONTRIBUTORS_THEMES, CardKind, CardOptions, CardRenderer, CardSize, ColorScheme,
+        ContributorsTheme, GIST_THEMES, GRAPH_LOCALES, GRAPH_THEMES, GistData, GistOptions,
+        GraphOptions, LANGUAGE_LOCALES, LANGUAGE_THEMES, LanguagesOptions, LanguagesSubject,
+        OVERVIEW_LOCALES, OVERVIEW_THEMES, OverviewTheme, PIN_THEMES, PeriodDays, PinData,
+        PinOptions, STATS_THEMES, STREAK_LOCALES, STREAK_THEMES, StatsOptions, StreakOptions,
+        SvgCardRenderer, TROPHY_THEMES, TrophyData, TrophyOptions, UserStats, activity_theme_ids,
+        compute_streak, contributors_theme_ids, graph_dates, overview_theme_ids,
+        parse_activity_locale, parse_activity_theme, parse_contributors_locale,
+        parse_contributors_theme, parse_gist_id, parse_overview_locale, parse_overview_theme,
+        render_contributors, render_gist, render_graph, render_graph_error, render_languages,
+        render_overview, render_pin, render_stats, render_streak, render_trophy,
     },
     collector::Collector,
     domain::{RepositoryName, parse_username},
@@ -365,6 +366,7 @@ fn parse_repo_request(query: &str, kind: CardKind) -> Result<RepoRequest, ParamE
         let parsed = match kind {
             CardKind::Activity => Some(parse_activity_locale(value)),
             CardKind::Overview => Some(parse_overview_locale(value)),
+            CardKind::Contributors => Some(parse_contributors_locale(value)),
             _ => None,
         };
         if let Some(parsed) = parsed {
@@ -1112,7 +1114,8 @@ async fn page() -> Html<&'static str> {
 }
 
 /// The translated languages of one card as JSON, so its page can fill the
-/// Language dropdown: `GET /locales?card=graph` (the default), `languages`, `activity` or `overview`.
+/// Language dropdown: `GET /locales?card=graph` (the default), `languages`, `activity`, `overview`,
+/// `contributors` or `streak`.
 async fn locales(RawQuery(query): RawQuery) -> Response {
     let query = query.unwrap_or_default();
     let card = form_urlencoded::parse(query.as_bytes())
@@ -1124,8 +1127,14 @@ async fn locales(RawQuery(query): RawQuery) -> Response {
         Some("languages") => locales_of(LANGUAGE_LOCALES.iter().map(|l| (l.id, l.name))),
         Some("activity") => locales_of(ACTIVITY_LOCALES.iter().map(|l| (l.id, l.name))),
         Some("overview") => locales_of(OVERVIEW_LOCALES.iter().map(|l| (l.id, l.name))),
+        Some("contributors") => locales_of(CONTRIBUTORS_LOCALES.iter().map(|l| (l.id, l.name))),
+        Some("streak") => locales_of(STREAK_LOCALES.iter().map(|l| (l.id, l.name))),
         Some(other) => {
-            let error = invalid("card", other, "use graph, languages, activity or overview");
+            let error = invalid(
+                "card",
+                other,
+                "use graph, languages, activity, overview, contributors or streak",
+            );
             return (
                 StatusCode::BAD_REQUEST,
                 [(header::CONTENT_TYPE, "application/json")],

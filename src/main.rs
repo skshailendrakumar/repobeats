@@ -8,10 +8,10 @@ use repobeats::{
         ContributorsTheme, GistOptions, GraphOptions, LanguagesOptions, LanguagesSubject,
         OverviewTheme, PeriodDays, PinOptions, StatsOptions, StreakOptions, SvgCardRenderer,
         TrophyOptions, activity_theme_ids, compute_streak, contributors_theme_ids, graph_dates,
-        overview_theme_ids, parse_activity_locale, parse_activity_theme, parse_contributors_theme,
-        parse_gist_id, parse_overview_locale, parse_overview_theme, render_contributors,
-        render_gist, render_graph, render_languages, render_overview, render_pin, render_stats,
-        render_streak, render_trophy,
+        overview_theme_ids, parse_activity_locale, parse_activity_theme, parse_contributors_locale,
+        parse_contributors_theme, parse_gist_id, parse_overview_locale, parse_overview_theme,
+        render_contributors, render_gist, render_graph, render_languages, render_overview,
+        render_pin, render_stats, render_streak, render_trophy,
     },
     collector::Collector,
     domain::{RepositoryName, parse_username},
@@ -33,7 +33,7 @@ Usage: repobeats [--repo OWNER/NAME] [--user OWNER]
                  [--stats-options \"theme=radical&show_icons=true\"]
                  [--pin-options \"theme=radical&show_owner=true\"]
                  [--style-options \"bg_color=45,0d1117,161b22&title_color=ff7b72\"]
-                 (add locale=de there to translate the activity and overview cards)
+                 (locale=de there, or in --streak-options, translates the card)
                  [--gist-id GIST_ID] [--gist-options \"theme=radical&show_owner=true\"]
                  [--trophy-options \"theme=onedark&column=4\"]
                  [--graph-options \"days=31&area=true&line=58a6ff\"]
@@ -318,17 +318,17 @@ async fn run() -> Result<()> {
     };
     // `locale=` sits in --style-options with the colors.
     let locale = match kind {
-        CardKind::Activity | CardKind::Overview => {
+        CardKind::Activity | CardKind::Overview | CardKind::Contributors => {
             let query = pick(args.style_options.clone(), "STYLE_OPTIONS").unwrap_or_default();
             match form_urlencoded::parse(query.as_bytes())
                 .find(|(key, value)| key.eq_ignore_ascii_case("locale") && !value.trim().is_empty())
             {
                 None => "en",
                 Some((_, value)) => {
-                    let parsed = if kind == CardKind::Activity {
-                        parse_activity_locale(&value)
-                    } else {
-                        parse_overview_locale(&value)
+                    let parsed = match kind {
+                        CardKind::Activity => parse_activity_locale(&value),
+                        CardKind::Overview => parse_overview_locale(&value),
+                        _ => parse_contributors_locale(&value),
                     };
                     parsed.with_context(|| format!("invalid locale `{value}`"))?
                 }
