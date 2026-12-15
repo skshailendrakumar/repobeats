@@ -1,0 +1,267 @@
+<!-- Shared dropdown for every <select class="input"> of a page. A page includes it with the line
+     "@select" in a comment, last in <head>. It hides the native select and draws the same dropdown
+     as the theme one: the chevron turns when it opens, the list has a fixed height and scrolls,
+     and its scrollbar is thin. The native select stays in the page and keeps its value, so the
+     page's own code (select.value, "change" events) works as before. -->
+<style>
+/* ---------- Select dropdown ---------- */
+
+.dropdown--select {
+    flex: 1;
+    min-width: 0;
+}
+
+select.input.is-enhanced {
+    display: none;
+}
+
+.dropdown--select .dropdown__button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.dropdown--select .dropdown__button:focus-visible {
+    outline: none;
+    border-color: var(--focus);
+    box-shadow: 0 0 0 1px var(--focus);
+}
+
+.dropdown--select .dropdown__value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* A long list (Language has dozens) stays about seven rows high and scrolls */
+.dropdown--select .dropdown__list {
+    max-height: 200px;
+    overscroll-behavior: contain;
+}
+
+/* A thin scrollbar in every dropdown list, the theme one too */
+.dropdown__list {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+}
+
+.dropdown__list::-webkit-scrollbar {
+    width: 6px;
+}
+
+.dropdown__list::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.dropdown__list::-webkit-scrollbar-thumb {
+    border-radius: 3px;
+    background: var(--border-strong);
+}
+
+.dropdown__list::-webkit-scrollbar-thumb:hover {
+    background: var(--muted);
+}
+
+.dropdown--select .dropdown__list li > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dropdown--select .dropdown__list li[aria-disabled='true'] {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dropdown__chevron {
+        transition: none;
+    }
+}
+</style>
+<script>
+(() => {
+    let uid = 0;
+
+    const enhance = (select) => {
+        if (select.classList.contains('is-enhanced') || select.hasAttribute('data-native')) return;
+        const id = `sel${++uid}`;
+
+        const root = document.createElement('div');
+        root.className = 'dropdown dropdown--select';
+
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'dropdown__button';
+        button.setAttribute('aria-haspopup', 'listbox');
+        button.setAttribute('aria-expanded', 'false');
+        button.setAttribute('aria-controls', `${id}-list`);
+        const value = document.createElement('span');
+        value.className = 'dropdown__value';
+        const chevron = document.createElement('span');
+        chevron.className = 'dropdown__chevron';
+        chevron.setAttribute('aria-hidden', 'true');
+        button.append(value, chevron);
+
+        const list = document.createElement('ul');
+        list.className = 'dropdown__list';
+        list.id = `${id}-list`;
+        list.tabIndex = -1;
+        list.hidden = true;
+        list.setAttribute('role', 'listbox');
+
+        root.append(button, list);
+        select.after(root);
+        select.classList.add('is-enhanced');
+
+        // The button is named by the label that wrapped the select
+        const label = select.closest('label') || document.querySelector(`label[for="${select.id}"]`);
+        const title = label?.querySelector('.control__label');
+        if (title) {
+            title.id = title.id || `${id}-label`;
+            button.setAttribute('aria-labelledby', title.id);
+        }
+
+        // Inside a <label>, a click on the list would be passed on to the hidden select
+        root.addEventListener('click', (event) => event.preventDefault());
+
+        const options = () => [...select.options];
+        let active = 0;
+
+        const sync = () => {
+            const selected = select.selectedOptions[0];
+            value.textContent = selected ? selected.textContent : '';
+            button.disabled = select.disabled;
+        };
+
+        const render = () => {
+            list.replaceChildren(
+                ...options().map((option, i) => {
+                    const li = document.createElement('li');
+                    li.role = 'option';
+                    li.id = `${id}-opt-${i}`;
+                    li.dataset.index = i;
+                    li.setAttribute('aria-selected', String(option.selected));
+                    if (option.disabled) li.setAttribute('aria-disabled', 'true');
+                    const text = document.createElement('span');
+                    text.textContent = option.textContent;
+                    li.append(text);
+                    return li;
+                }),
+            );
+        };
+
+        const setActive = (index) => {
+            const items = list.querySelectorAll('[role="option"]');
+            if (!items.length) return;
+            active = (index + items.length) % items.length;
+            items.forEach((li, i) => li.classList.toggle('is-active', i === active));
+            list.setAttribute('aria-activedescendant', items[active].id);
+            items[active].scrollIntoView({ block: 'nearest' });
+        };
+
+        const open = () => {
+            if (select.disabled || !list.hidden) return;
+            render();
+            list.hidden = false;
+            button.setAttribute('aria-expanded', 'true');
+            setActive(select.selectedIndex);
+            list.focus({ preventScroll: true });
+        };
+
+        const close = (focusButton = true) => {
+            if (list.hidden) return;
+            list.hidden = true;
+            button.setAttribute('aria-expanded', 'false');
+            if (focusButton) button.focus();
+        };
+
+        const choose = (index) => {
+            const option = options()[index];
+            if (!option || option.disabled) return;
+            const changed = select.selectedIndex !== index;
+            select.selectedIndex = index;
+            sync();
+            close();
+            if (changed) select.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+
+        button.addEventListener('click', () => (list.hidden ? open() : close()));
+        button.addEventListener('keydown', (event) => {
+            if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key)) {
+                event.preventDefault();
+                open();
+            }
+        });
+
+        let typed = '';
+        let typedTimer;
+        list.addEventListener('keydown', (event) => {
+            const last = options().length - 1;
+            const keys = {
+                ArrowDown: () => setActive(active + 1),
+                ArrowUp: () => setActive(active - 1),
+                Home: () => setActive(0),
+                End: () => setActive(last),
+                Enter: () => choose(active),
+                ' ': () => choose(active),
+                Escape: () => close(),
+                Tab: () => close(false),
+            };
+            if (keys[event.key]) {
+                if (event.key !== 'Tab') event.preventDefault();
+                keys[event.key]();
+            } else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey) {
+                // type to jump to an option
+                typed += event.key.toLowerCase();
+                clearTimeout(typedTimer);
+                typedTimer = setTimeout(() => (typed = ''), 600);
+                const match = options().findIndex((o) =>
+                    o.textContent.trim().toLowerCase().startsWith(typed),
+                );
+                if (match >= 0) setActive(match);
+            }
+        });
+        list.addEventListener('click', (event) => {
+            const li = event.target.closest('[role="option"]');
+            if (li) choose(Number(li.dataset.index));
+        });
+        list.addEventListener('mousemove', (event) => {
+            const li = event.target.closest('[role="option"]');
+            if (li && Number(li.dataset.index) !== active) setActive(Number(li.dataset.index));
+        });
+        document.addEventListener('pointerdown', (event) => {
+            if (!root.contains(event.target)) close(false);
+        });
+
+        // The page fills a select later (languages come from the server) and sets .value in code
+        new MutationObserver(() => {
+            sync();
+            if (!list.hidden) render();
+        }).observe(select, {
+            childList: true,
+            subtree: true,
+            characterData: true,
+            attributes: true,
+            attributeFilter: ['disabled', 'selected'],
+        });
+        for (const prop of ['value', 'selectedIndex']) {
+            const own = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, prop);
+            Object.defineProperty(select, prop, {
+                configurable: true,
+                get() {
+                    return own.get.call(this);
+                },
+                set(next) {
+                    own.set.call(this, next);
+                    sync();
+                },
+            });
+        }
+        sync();
+    };
+
+    const run = () => document.querySelectorAll('select.input').forEach(enhance);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
+    else run();
+})();
+</script>
