@@ -16,8 +16,9 @@ mod style;
 mod trophy;
 
 pub use activity::{
-    ACTIVITY_THEMES, ActivityTheme, CardRenderError, CardRenderer, SvgCardRenderer,
-    parse_theme as parse_activity_theme, render, theme_ids as activity_theme_ids,
+    ACTIVITY_LOCALES, ACTIVITY_THEMES, ActivityLocale, ActivityTheme, CardRenderError,
+    CardRenderer, SvgCardRenderer, parse_activity_locale, parse_theme as parse_activity_theme,
+    render, theme_ids as activity_theme_ids,
 };
 pub use colors::{COLOR_ROLES, ColorError, ColorScheme, Rgb};
 pub use contributors::{
@@ -40,8 +41,8 @@ pub use languages::{
 };
 pub use options::{CardKind, CardOptions, CardSize, PeriodDays, PeriodDaysError};
 pub use overview::{
-    OVERVIEW_THEMES, OverviewTheme, parse_theme as parse_overview_theme, render_overview,
-    theme_ids as overview_theme_ids,
+    OVERVIEW_LOCALES, OVERVIEW_THEMES, OverviewLocale, OverviewTheme, parse_overview_locale,
+    parse_theme as parse_overview_theme, render_overview, theme_ids as overview_theme_ids,
 };
 pub use pin::{
     MAX_DESCRIPTION_LINES, PIN_CARD_WIDTH, PIN_THEMES, PinColors, PinData, PinLanguage, PinOptions,

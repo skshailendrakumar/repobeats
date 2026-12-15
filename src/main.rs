@@ -8,9 +8,10 @@ use repobeats::{
         ContributorsTheme, GistOptions, GraphOptions, LanguagesOptions, LanguagesSubject,
         OverviewTheme, PeriodDays, PinOptions, StatsOptions, StreakOptions, SvgCardRenderer,
         TrophyOptions, activity_theme_ids, compute_streak, contributors_theme_ids, graph_dates,
-        overview_theme_ids, parse_activity_theme, parse_contributors_theme, parse_gist_id,
-        parse_overview_theme, render_contributors, render_gist, render_graph, render_languages,
-        render_overview, render_pin, render_stats, render_streak, render_trophy,
+        overview_theme_ids, parse_activity_locale, parse_activity_theme, parse_contributors_theme,
+        parse_gist_id, parse_overview_locale, parse_overview_theme, render_contributors,
+        render_gist, render_graph, render_languages, render_overview, render_pin, render_stats,
+        render_streak, render_trophy,
     },
     collector::Collector,
     domain::{RepositoryName, parse_username},
@@ -32,6 +33,7 @@ Usage: repobeats [--repo OWNER/NAME] [--user OWNER]
                  [--stats-options \"theme=radical&show_icons=true\"]
                  [--pin-options \"theme=radical&show_owner=true\"]
                  [--style-options \"bg_color=45,0d1117,161b22&title_color=ff7b72\"]
+                 (add locale=de there to translate the activity and overview cards)
                  [--gist-id GIST_ID] [--gist-options \"theme=radical&show_owner=true\"]
                  [--trophy-options \"theme=onedark&column=4\"]
                  [--graph-options \"days=31&area=true&line=58a6ff\"]
@@ -88,7 +90,7 @@ text_color, bg_color, border_color).
 
 --card activity, contributors and overview take the colors of their parts in
 --style-options, a URL query string: bg_color (hex, transparent, or a gradient
-angle,hex,hex), border_color, panel_color, title_color, text_color, muted_color,
+angle,hex,hex), locale (activity and overview), border_color, panel_color, title_color, text_color, muted_color,
 primary_color, secondary_color, tertiary_color. Each replaces that color of the
 theme (or of --colors).
 
@@ -314,6 +316,26 @@ async fn run() -> Result<()> {
             None
         }
     };
+    // `locale=` sits in --style-options with the colors.
+    let locale = match kind {
+        CardKind::Activity | CardKind::Overview => {
+            let query = pick(args.style_options.clone(), "STYLE_OPTIONS").unwrap_or_default();
+            match form_urlencoded::parse(query.as_bytes())
+                .find(|(key, value)| key.eq_ignore_ascii_case("locale") && !value.trim().is_empty())
+            {
+                None => "en",
+                Some((_, value)) => {
+                    let parsed = if kind == CardKind::Activity {
+                        parse_activity_locale(&value)
+                    } else {
+                        parse_overview_locale(&value)
+                    };
+                    parsed.with_context(|| format!("invalid locale `{value}`"))?
+                }
+            }
+        }
+        _ => "en",
+    };
     let style = match kind {
         CardKind::Activity | CardKind::Contributors | CardKind::Overview => CardStyle::from_query(
             &pick(args.style_options.take(), "STYLE_OPTIONS").unwrap_or_default(),
@@ -321,6 +343,7 @@ async fn run() -> Result<()> {
         _ => CardStyle::default(),
     };
     let options = CardOptions {
+        locale,
         kind,
         style,
         size: enum_value::<CardSize>(

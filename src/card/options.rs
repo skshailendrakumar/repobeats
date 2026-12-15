@@ -129,6 +129,10 @@ pub struct CardOptions {
     /// theme or of `colors`.
     #[serde(skip)]
     pub style: CardStyle,
+    /// The language of the activity and overview cards, an id from their
+    /// `locale.rs`.
+    #[serde(skip, default = "default_locale")]
+    pub locale: &'static str,
     /// Play the entrance and looping animations. Viewers with
     /// `prefers-reduced-motion` see the finished card either way.
     #[serde(default = "animate_default")]
@@ -139,6 +143,10 @@ fn animate_default() -> bool {
     true
 }
 
+fn default_locale() -> &'static str {
+    "en"
+}
+
 impl Default for CardOptions {
     fn default() -> Self {
         Self {
@@ -147,6 +155,7 @@ impl Default for CardOptions {
             period: PeriodDays::default(),
             colors: None,
             style: CardStyle::default(),
+            locale: default_locale(),
             animate: true,
         }
     }

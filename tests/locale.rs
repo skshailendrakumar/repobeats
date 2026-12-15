@@ -3,8 +3,9 @@
 use chrono::{Duration, NaiveDate};
 use repobeats::{
     card::{
-        CardOptions, GRAPH_LOCALES, GraphOptions, LANGUAGE_LOCALES, LanguagesOptions,
-        LanguagesSubject, render_graph, render_languages,
+        ACTIVITY_LOCALES, CardOptions, GRAPH_LOCALES, GraphOptions, LANGUAGE_LOCALES,
+        LanguagesOptions, LanguagesSubject, OVERVIEW_LOCALES, parse_activity_locale,
+        parse_overview_locale, render_graph, render_languages,
     },
     domain::RepositoryName,
     model::ContributionCalendar,
@@ -142,4 +143,15 @@ fn the_listed_locales_are_the_ones_that_can_be_asked_for() {
     assert_eq!(graph, languages);
     assert_eq!(graph.iter().map(|(id, _)| *id).collect::<Vec<_>>(), IDS);
     assert!(graph.iter().all(|(_, name)| !name.is_empty()));
+}
+
+#[test]
+fn activity_and_overview_list_every_language() {
+    let activity: Vec<_> = ACTIVITY_LOCALES.iter().map(|l| (l.id, l.name)).collect();
+    let overview: Vec<_> = OVERVIEW_LOCALES.iter().map(|l| (l.id, l.name)).collect();
+    assert_eq!(activity, overview);
+    assert_eq!(activity.iter().map(|(id, _)| *id).collect::<Vec<_>>(), IDS);
+    assert_eq!(parse_activity_locale("pt_BR"), Some("pt-br"));
+    assert_eq!(parse_overview_locale("de-AT"), Some("de"));
+    assert_eq!(parse_overview_locale("xx"), None);
 }

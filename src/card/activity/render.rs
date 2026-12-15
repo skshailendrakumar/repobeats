@@ -12,10 +12,11 @@ use svg::{
 };
 use thiserror::Error;
 
-use super::theme::ActivityTheme;
+use super::{locale::ActivityLocale, theme::ActivityTheme};
 use crate::{
     card::{
         CardOptions, PeriodDays,
+        locale_code::fit,
         render::{
             Palette, Series, background_defs, begin_section, color_comment, end_section, opacity,
             panel, style, truncate_name,
@@ -71,40 +72,58 @@ pub fn render(
     }
     .styled(&options.style);
     let mut body = String::with_capacity(20_000);
+    let locale = ActivityLocale::of(options.locale);
+    // `past month`, or `last 30 days` in the other languages.
+    let comparison = if locale.is_english() {
+        options.period.comparison_label().to_owned()
+    } else {
+        locale.text(
+            &locale
+                .last_days
+                .replace("{p}", &options.period.get().to_string()),
+        )
+    };
 
-    render_header(&mut body, period.current, options.period, palette);
+    render_header(
+        &mut body,
+        period.current,
+        options.period,
+        locale,
+        &comparison,
+        palette,
+    );
     render_metric(
         &mut body,
         0,
-        MetricStyle::new(&palette.issues.main, "Opened/Closed Issue Ratio"),
+        MetricStyle::new(&palette.issues.main, locale.ratio, locale),
         issue_current,
         issue_previous,
-        options.period.comparison_label(),
+        &comparison,
         palette,
     );
     render_metric(
         &mut body,
         274,
-        MetricStyle::new(&palette.pulls.main, "Pull Requests Opened"),
+        MetricStyle::new(&palette.pulls.main, locale.pulls_opened, locale),
         pulls_current,
         pulls_previous,
-        options.period.comparison_label(),
+        &comparison,
         palette,
     );
     render_metric(
         &mut body,
         548,
-        MetricStyle::new(&palette.pushes.main, "Pushes"),
+        MetricStyle::new(&palette.pushes.main, locale.pushes, locale),
         pushes_current,
         pushes_previous,
-        options.period.comparison_label(),
+        &comparison,
         palette,
     );
     render_dual_chart(
         &mut body,
         0,
         4,
-        DualChartStyle::new("Issues", &palette.issues),
+        DualChartStyle::new(locale.issues, &palette.issues, locale),
         period.current,
         |day| (day.issues_opened, day.issues_closed),
         palette,
@@ -113,16 +132,26 @@ pub fn render(
         &mut body,
         274,
         5,
-        DualChartStyle::new("Pull Requests", &palette.pulls),
+        DualChartStyle::new(locale.pulls, &palette.pulls, locale),
         period.current,
         |day| (day.pulls_opened, day.pulls_closed),
         palette,
     );
-    render_push_chart(&mut body, period.current, palette);
-    render_contributor_strip(&mut body, &snapshot.contributors, options.period, palette);
+    render_push_chart(&mut body, period.current, locale, palette);
+    render_contributor_strip(
+        &mut body,
+        &snapshot.contributors,
+        options.period,
+        locale,
+        palette,
+    );
 
     let (width, height) = options.size.dimensions();
-    Ok(Document::new()
+    let mut document = Document::new();
+    if !locale.is_english() {
+        document = document.set("xml:lang", locale.tag);
+    }
+    Ok(document
         .set("width", width)
         .set("height", height)
         .set("viewBox", (0, 0, 814, 318))
@@ -147,7 +176,14 @@ fn wave(index: usize, count: usize) -> usize {
     (index * 16 / count.max(1)).min(15)
 }
 
-fn render_header(svg: &mut String, days: &[DailyActivity], period: PeriodDays, palette: &Palette) {
+fn render_header(
+    svg: &mut String,
+    days: &[DailyActivity],
+    period: PeriodDays,
+    locale: &ActivityLocale,
+    last_days: &str,
+    palette: &Palette,
+) {
     begin_section(svg, 0);
     panel(svg, 0, 0, 813, 47, palette);
     write!(
@@ -156,12 +192,22 @@ fn render_header(svg: &mut String, days: &[DailyActivity], period: PeriodDays, p
         palette.accent,
     )
     .unwrap();
+    let total = days.iter().map(DailyActivity::contributions).sum::<u32>();
+    let title = if locale.is_english() {
+        format!("{total} Contributions in the Last {} Days", period.get())
+    } else {
+        locale.text(&format!("{}: {total} ({last_days})", locale.contributions))
+    };
+    // The activity strip starts at 533.
+    let narrow = if locale.is_english() {
+        String::new()
+    } else {
+        fit(&title, 480.0, 13.0)
+    };
     write!(
         svg,
-        r##"<text x="38" y="29" class="sans small bold glow" fill="{}" stroke-width="0.5">{} Contributions in the Last {} Days</text>"##,
+        r##"<text x="38" y="29" class="sans small bold glow" fill="{}" stroke-width="0.5"{narrow}>{title}</text>"##,
         palette.accent,
-        days.iter().map(DailyActivity::contributions).sum::<u32>(),
-        period.get(),
     )
     .unwrap();
     let activity = days
@@ -191,11 +237,16 @@ fn render_header(svg: &mut String, days: &[DailyActivity], period: PeriodDays, p
 struct MetricStyle<'a> {
     color: &'a str,
     label: &'a str,
+    locale: &'a ActivityLocale,
 }
 
 impl<'a> MetricStyle<'a> {
-    fn new(color: &'a str, label: &'a str) -> Self {
-        Self { color, label }
+    fn new(color: &'a str, label: &'a str, locale: &'a ActivityLocale) -> Self {
+        Self {
+            color,
+            label,
+            locale,
+        }
     }
 }
 
@@ -222,24 +273,41 @@ fn render_metric(
     } else {
         "M174 47v8m0 0-4-4m4 4 4-4"
     };
+    let (text, narrow) = if style.locale.is_english() {
+        (
+            format!("{} {}", format_value(current), style.label),
+            String::new(),
+        )
+    } else {
+        let text = style
+            .locale
+            .text(&format!("{}: {}", style.label, format_value(current)));
+        let narrow = fit(&text, 244.0, 13.0);
+        (text, narrow)
+    };
     write!(
         svg,
-        r#"<text x="{}" y="82" class="sans small bold" fill="{}">{} {}</text>"#,
+        r#"<text x="{}" y="82" class="sans small bold" fill="{}"{narrow}>{text}</text>"#,
         x + 10,
         style.color,
-        format_value(current),
-        style.label
     )
     .unwrap();
+    // "last 30 days" is longer than "past month", so translated cards move the
+    // arrow left and keep the words clear of it.
+    let (arrow_x, narrow) = if style.locale.is_english() {
+        (i64::from(x), String::new())
+    } else {
+        (i64::from(x) - 32, fit(comparison_label, 100.0, 12.0))
+    };
     write!(
         svg,
-        r#"<text x="{}" y="114" class="mono smaller bold" fill="{}">{}</text><g class="{}"><path d="{}" transform="translate({} 58)" stroke="{}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></g><text x="{}" y="114" text-anchor="end" class="mono smaller bold" fill="{}">{}</text>"#,
+        r#"<text x="{}" y="114" class="mono smaller bold" fill="{}">{}</text><g class="{}"><path d="{}" transform="translate({} 58)" stroke="{}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></g><text x="{}" y="114" text-anchor="end" class="mono smaller bold" fill="{}"{narrow}>{}</text>"#,
         x + 10,
         palette.secondary_text,
         format_delta(current, previous),
         bob,
         arrow,
-        x,
+        arrow_x,
         trend_color,
         x + 254,
         trend_color,
@@ -252,6 +320,7 @@ fn render_metric(
 #[derive(Clone, Copy)]
 struct DualChartStyle<'a> {
     title: &'a str,
+    locale: &'a ActivityLocale,
     closed_color: &'a str,
     opened_color: &'a str,
     icon_from: &'a str,
@@ -259,9 +328,10 @@ struct DualChartStyle<'a> {
 }
 
 impl<'a> DualChartStyle<'a> {
-    fn new(title: &'a str, series: &'a Series) -> Self {
+    fn new(title: &'a str, series: &'a Series, locale: &'a ActivityLocale) -> Self {
         Self {
             title,
+            locale,
             closed_color: &series.main,
             opened_color: &series.light,
             icon_from: &series.icon_from,
@@ -302,18 +372,23 @@ fn render_dual_chart<F>(
     }
     write!(
         svg,
-        r#"<text x="{}" y="171" class="sans small bold" fill="{}">{}</text><circle cx="{}" cy="158" r="5" fill="{}"/><text x="{}" y="162" class="sans smaller" fill="{}">Opened</text><circle cx="{}" cy="173" r="5" fill="{}"/><text x="{}" y="177" class="sans smaller" fill="{}">Closed</text>"#,
+        r#"<text x="{}" y="171" class="sans small bold" fill="{}"{}>{}</text><circle cx="{}" cy="158" r="5" fill="{}"/><text x="{}" y="162" class="sans smaller" fill="{}"{}>{}</text><circle cx="{}" cy="173" r="5" fill="{}"/><text x="{}" y="177" class="sans smaller" fill="{}"{}>{}</text>"#,
         x + 34,
         style.closed_color,
-        style.title,
+        fit(style.title, 150.0, 13.0),
+        style.locale.text(style.title),
         x + 195,
         style.opened_color,
         x + 205,
         style.opened_color,
+        fit(style.locale.opened, 56.0, 12.0),
+        style.locale.text(style.locale.opened),
         x + 195,
         style.closed_color,
         x + 205,
         style.closed_color,
+        fit(style.locale.closed, 56.0, 12.0),
+        style.locale.text(style.locale.closed),
     )
     .unwrap();
     let max = days
@@ -348,18 +423,27 @@ fn render_dual_chart<F>(
     end_section(svg);
 }
 
-fn render_push_chart(svg: &mut String, days: &[DailyActivity], palette: &Palette) {
+fn render_push_chart(
+    svg: &mut String,
+    days: &[DailyActivity],
+    locale: &ActivityLocale,
+    palette: &Palette,
+) {
     let x = 548;
     begin_section(svg, 6);
     panel(svg, x, 138, 264, 120, palette);
     write!(
         svg,
-        r##"<g transform="translate(558 158)"><path fill-rule="evenodd" clip-rule="evenodd" d="M1 2.5A2.5 2.5 0 0 1 3.5 0h8.75a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0V1.5h-8a1 1 0 0 0-1 1v6.708A2.492 2.492 0 0 1 3.5 9h3.25a.75.75 0 0 1 0 1.5H3.5a1 1 0 1 0 0 2h5.75a.75.75 0 0 1 0 1.5H3.5A2.5 2.5 0 0 1 1 11.5v-9zm13.23 7.79a.75.75 0 0 0 1.06-1.06l-2.505-2.505a.75.75 0 0 0-1.06 0L9.22 9.229a.75.75 0 0 0 1.06 1.061l1.225-1.224v6.184a.75.75 0 0 0 1.5 0V9.066l1.224 1.224z" fill="url(#push-icon)"/><defs><linearGradient id="push-icon" x1="0" y1="0" x2="0" y2="16" gradientUnits="userSpaceOnUse"><stop stop-color="{}"/><stop offset="1" stop-color="{}"/></linearGradient></defs></g><text x="582" y="171" class="sans small bold" fill="{}">Pushes</text><circle cx="743" cy="158" r="5" fill="{}"/><text x="753" y="162" class="sans smaller" fill="{}">Pushes</text>"##,
+        r##"<g transform="translate(558 158)"><path fill-rule="evenodd" clip-rule="evenodd" d="M1 2.5A2.5 2.5 0 0 1 3.5 0h8.75a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0V1.5h-8a1 1 0 0 0-1 1v6.708A2.492 2.492 0 0 1 3.5 9h3.25a.75.75 0 0 1 0 1.5H3.5a1 1 0 1 0 0 2h5.75a.75.75 0 0 1 0 1.5H3.5A2.5 2.5 0 0 1 1 11.5v-9zm13.23 7.79a.75.75 0 0 0 1.06-1.06l-2.505-2.505a.75.75 0 0 0-1.06 0L9.22 9.229a.75.75 0 0 0 1.06 1.061l1.225-1.224v6.184a.75.75 0 0 0 1.5 0V9.066l1.224 1.224z" fill="url(#push-icon)"/><defs><linearGradient id="push-icon" x1="0" y1="0" x2="0" y2="16" gradientUnits="userSpaceOnUse"><stop stop-color="{}"/><stop offset="1" stop-color="{}"/></linearGradient></defs></g><text x="582" y="171" class="sans small bold" fill="{}"{}>{}</text><circle cx="743" cy="158" r="5" fill="{}"/><text x="753" y="162" class="sans smaller" fill="{}"{}>{}</text>"##,
         palette.pushes.icon_from,
         palette.pushes.icon_to,
         palette.pushes.main,
+        fit(locale.pushes, 150.0, 13.0),
+        locale.text(locale.pushes),
         palette.pushes.light,
         palette.pushes.light,
+        fit(locale.pushes, 56.0, 12.0),
+        locale.text(locale.pushes),
     )
     .unwrap();
     let max = days.iter().map(|day| day.pushes).max().unwrap_or(0);
@@ -426,6 +510,7 @@ fn render_contributor_strip(
     svg: &mut String,
     contributors: &[ContributorActivity],
     period: PeriodDays,
+    locale: &ActivityLocale,
     palette: &Palette,
 ) {
     begin_section(svg, 7);
@@ -436,14 +521,18 @@ fn render_contributor_strip(
         palette.heart_from, palette.heart_to,
     )
     .unwrap();
-    svg.push_str(
-        &Text::new("Top Contributors")
-            .set("x", 36)
-            .set("y", 299)
-            .set("class", "sans small bold")
-            .set("fill", palette.contributor.to_string())
-            .to_string(),
-    );
+    let mut title = Text::new(locale.text(locale.top))
+        .set("x", 36)
+        .set("y", 299)
+        .set("class", "sans small bold")
+        .set("fill", palette.contributor.to_string());
+    // The names start at 190.
+    if !fit(locale.top, 148.0, 13.0).is_empty() {
+        title = title
+            .set("textLength", 148)
+            .set("lengthAdjust", "spacingAndGlyphs");
+    }
+    svg.push_str(&title.to_string());
     let mut ranked = contributors
         .iter()
         .filter_map(|contributor| {
