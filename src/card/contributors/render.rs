@@ -2,10 +2,11 @@
 
 use std::fmt::Write as _;
 
-use super::theme::ContributorsTheme;
+use super::{locale::ContributorsLocale, theme::ContributorsTheme};
 use crate::{
     card::{
         CardOptions, CardRenderError,
+        locale_code::fit,
         render::{
             INNER, Label, Palette, begin_section, end_section, finish, label, opacity, panel,
             plain, truncate_name,
@@ -44,29 +45,52 @@ pub fn render_contributors(
     let all: u32 = ranked.iter().map(|(_, total)| total).sum();
     ranked.truncate(MAX_ROWS);
 
+    let locale = ContributorsLocale::of(options.locale);
     let mut body = String::new();
     begin_section(&mut body, 0);
     panel(&mut body, 0, 0, INNER, 47, palette);
-    label(
-        &mut body,
-        plain(12, 29, "sans small bold", &palette.accent),
-        "Top Contributors",
-    );
-    label(
-        &mut body,
-        Label {
-            end: true,
-            ..plain(801, 29, "mono smaller", &palette.secondary_text)
-        },
-        format!(
-            "{people} {} · {all} contributions · last {days} days",
-            if people == 1 {
-                "contributor"
-            } else {
-                "contributors"
-            }
-        ),
-    );
+    if locale.is_english() {
+        label(
+            &mut body,
+            plain(12, 29, "sans small bold", &palette.accent),
+            "Top Contributors",
+        );
+        label(
+            &mut body,
+            Label {
+                end: true,
+                ..plain(801, 29, "mono smaller", &palette.secondary_text)
+            },
+            format!(
+                "{people} {} · {all} contributions · last {days} days",
+                if people == 1 {
+                    "contributor"
+                } else {
+                    "contributors"
+                }
+            ),
+        );
+    } else {
+        label(
+            &mut body,
+            plain(12, 29, "sans small bold", &palette.accent),
+            locale.text(locale.title),
+        );
+        // Without plurals: "Contributors: 3 · Contributions: 40 · last 30 days".
+        let summary = locale.text(&format!(
+            "{}: {people} · {}: {all} · {}",
+            locale.contributors,
+            locale.contributions,
+            locale.last_days.replace("{p}", &days.to_string()),
+        ));
+        write!(
+            body,
+            r#"<text x="801" y="29" text-anchor="end" class="mono smaller" fill="{}"{}>{summary}</text>"#,
+            palette.secondary_text,
+            fit(&summary, 560.0, 12.0),
+        )
+        .unwrap();
+    }
     end_section(&mut body);
 
     if ranked.is_empty() {
@@ -75,10 +99,10 @@ pub fn render_contributors(
         label(
             &mut body,
             plain(12, 83, "sans smaller", &palette.secondary_text),
-            "No activity in this period",
+            locale.text(locale.no_activity),
         );
         end_section(&mut body);
-        return Ok(finish(body, 99, options, theme.id, palette));
+        return Ok(tagged(finish(body, 99, options, theme.id, palette), locale));
     }
 
     let rows = ranked.len() as u32;
@@ -118,13 +142,17 @@ pub fn render_contributors(
         );
         end_section(&mut body);
     }
-    Ok(finish(
-        body,
-        58 + panel_height + 1,
-        options,
-        theme.id,
-        palette,
-    ))
+    let svg = finish(body, 58 + panel_height + 1, options, theme.id, palette);
+    Ok(tagged(svg, locale))
+}
+
+/// Writes the language on translated cards.
+fn tagged(svg: String, locale: &ContributorsLocale) -> String {
+    if locale.is_english() {
+        svg
+    } else {
+        svg.replacen("<svg ", &format!("<svg xml:lang=\"{}\" ", locale.tag), 1)
+    }
 }
 
 fn trim_percent(value: f64) -> String {

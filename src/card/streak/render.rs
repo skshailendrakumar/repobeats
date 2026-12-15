@@ -11,11 +11,12 @@ use std::fmt::Write as _;
 use chrono::{Datelike, NaiveDate};
 
 use super::{
+    locale::StreakLocale,
     options::StreakOptions,
     stats::{Streak, StreakMode, StreakStats},
     theme::StreakTheme,
 };
-use crate::card::CardOptions;
+use crate::card::{CardOptions, locale_code::text_width};
 
 const FONT: &str = "\"Segoe UI\", Ubuntu, sans-serif";
 
@@ -108,29 +109,45 @@ const DAYS: [&str; 7] = [
 
 /// Formats `date` with a PHP style format string: `d D j l N S w z F m M n t L
 /// Y y`, with `\x` for a literal letter. Other characters stay as they are.
-fn php_date(date: NaiveDate, format: &str) -> String {
+fn php_date(date: NaiveDate, format: &str, locale: &StreakLocale) -> String {
+    let weekday = date.weekday().num_days_from_sunday() as usize;
+    let month = date.month0() as usize;
+    // English has a full and a three letter name, the others one short name.
+    let (day_name, short_day, month_name, short_month) = if locale.is_english() {
+        (
+            DAYS[weekday],
+            &DAYS[weekday][..3],
+            MONTHS[month],
+            &MONTHS[month][..3],
+        )
+    } else {
+        let (day, month) = (locale.weekdays[weekday], locale.months[month]);
+        (day, day, month, month)
+    };
     let mut out = String::new();
     let mut chars = format.chars();
     while let Some(c) = chars.next() {
         match c {
             '\\' => out.extend(chars.next()),
             'd' => out.push_str(&format!("{:02}", date.day())),
-            'D' => out.push_str(&DAYS[date.weekday().num_days_from_sunday() as usize][..3]),
+            'D' => out.push_str(short_day),
             'j' => out.push_str(&date.day().to_string()),
-            'l' => out.push_str(DAYS[date.weekday().num_days_from_sunday() as usize]),
+            'l' => out.push_str(day_name),
             'N' => out.push_str(&date.weekday().number_from_monday().to_string()),
             'w' => out.push_str(&date.weekday().num_days_from_sunday().to_string()),
             'z' => out.push_str(&date.ordinal0().to_string()),
-            'S' => out.push_str(match (date.day(), date.day() % 10) {
+            'S' if locale.is_english() => out.push_str(match (date.day(), date.day() % 10) {
                 (11..=13, _) => "th",
                 (_, 1) => "st",
                 (_, 2) => "nd",
                 (_, 3) => "rd",
                 _ => "th",
             }),
-            'F' => out.push_str(MONTHS[date.month0() as usize]),
+            // Ordinal endings are English only.
+            'S' => {}
+            'F' => out.push_str(month_name),
             'm' => out.push_str(&format!("{:02}", date.month())),
-            'M' => out.push_str(&MONTHS[date.month0() as usize][..3]),
+            'M' => out.push_str(short_month),
             'n' => out.push_str(&date.month().to_string()),
             'Y' => out.push_str(&date.year().to_string()),
             'y' => out.push_str(&format!("{:02}", date.year().rem_euclid(100))),
@@ -143,7 +160,12 @@ fn php_date(date: NaiveDate, format: &str) -> String {
 /// A date as shown on the card. Dates in the year of `today` leave the year
 /// out. With a custom `format`, the text in `[...]` is dropped for those dates
 /// and kept (without the brackets) for the others.
-fn format_date(date: NaiveDate, format: Option<&str>, today: NaiveDate) -> String {
+fn format_date(
+    date: NaiveDate,
+    format: Option<&str>,
+    today: NaiveDate,
+    locale: &StreakLocale,
+) -> String {
     let this_year = date.year() == today.year();
     match format {
         Some(format) if this_year => {
@@ -157,18 +179,31 @@ fn format_date(date: NaiveDate, format: Option<&str>, today: NaiveDate) -> Strin
                     _ => {}
                 }
             }
-            php_date(date, &kept)
+            php_date(date, &kept, locale)
         }
-        Some(format) => php_date(date, &format.replace(['[', ']'], "")),
-        None if this_year => php_date(date, "M j"),
-        None => php_date(date, "M j, Y"),
+        Some(format) => php_date(date, &format.replace(['[', ']'], ""), locale),
+        None if !locale.is_english() => {
+            let pattern = if this_year {
+                locale.date
+            } else {
+                locale.date_with_year
+            };
+            pattern
+                .replace("{mon}", locale.months[date.month0() as usize])
+                .replace("{m}", &date.month().to_string())
+                .replace("{d}", &date.day().to_string())
+                .replace("{yy}", &format!("{:02}", date.year().rem_euclid(100)))
+                .replace("{y}", &date.year().to_string())
+        }
+        None if this_year => php_date(date, "M j", locale),
+        None => php_date(date, "M j, Y", locale),
     }
 }
 
 /// `Mar 1 - Mar 5`, or just `Mar 1` when the streak is a single day.
-fn range(streak: &Streak, format: Option<&str>, today: NaiveDate) -> String {
-    let start = format_date(streak.start, format, today);
-    let end = format_date(streak.end, format, today);
+fn range(streak: &Streak, format: Option<&str>, today: NaiveDate, locale: &StreakLocale) -> String {
+    let start = format_date(streak.start, format, today, locale);
+    let end = format_date(streak.end, format, today, locale);
     if start == end {
         start
     } else {
@@ -197,6 +232,47 @@ fn word_wrap(text: &str, width: usize) -> Vec<String> {
         lines.push(line);
     }
     lines
+}
+
+/// [`split_lines`] for a column `room` pixels wide and letters `size` pixels
+/// high. Translated lines that are likely too wide get smaller letters.
+fn column_lines(
+    text: &str,
+    max_chars: usize,
+    first_dy: i32,
+    room: f64,
+    size: f64,
+    locale: &StreakLocale,
+) -> String {
+    if locale.is_english() {
+        return split_lines(text, max_chars, first_dy);
+    }
+    // Other scripts have wider letters, so go to two lines before shrinking.
+    let letters = text.chars().count();
+    let fitting = (letters as f64 * room / text_width(text, size).max(1.0)).floor() as usize;
+    let markup = split_lines(text, max_chars.min(fitting.max(1)), first_dy);
+    let shrunk = |line: &str| {
+        let width = text_width(line, size);
+        (width > room).then(|| num(size * room / width))
+    };
+    if !markup.starts_with("<tspan") {
+        let line = locale.text(&markup);
+        return match shrunk(&markup) {
+            Some(small) => format!("<tspan font-size='{small}px'>{line}</tspan>"),
+            None => line,
+        };
+    }
+    markup
+        .split_inclusive("</tspan>")
+        .map(|span| {
+            let Some((open, rest)) = span.split_once('>') else {
+                return span.to_owned();
+            };
+            let line = rest.trim_end_matches("</tspan>");
+            let size = shrunk(line).map_or_else(String::new, |s| format!(" font-size='{s}px'"));
+            format!("{open}{size}>{}</tspan>", locale.text(line))
+        })
+        .collect()
 }
 
 /// Escaped text for a `<text>`. When it is longer than `max_chars` it is split
@@ -350,6 +426,17 @@ pub fn render_streak(
     };
     let height_offset = (height - 195.0) / 2.0;
     let format = options.date_format.as_deref();
+    let locale = StreakLocale::of(options.locale);
+    let room = column_width - 8.0;
+    // Groups of thousands the way the language writes them.
+    let number = |value: u64, short: bool| {
+        let text = format_number(value, short);
+        if locale.is_english() {
+            text
+        } else {
+            text.replace(',', &locale.thousands.to_string())
+        }
+    };
 
     // Fade in one after the other, unless animation is off.
     let fade = |delay: &str| {
@@ -386,9 +473,9 @@ pub fn render_streak(
         0
     };
     let (current_label, longest_label) = if weekly {
-        ("Week Streak", "Longest Week Streak")
+        (locale.week, locale.longest_week)
     } else {
-        ("Current Streak", "Longest Streak")
+        (locale.current, locale.longest)
     };
     let top = 48.0 + height_offset;
     let label_y = 84.0 + height_offset;
@@ -412,8 +499,9 @@ pub fn render_streak(
 
     if let Some(x) = total_x {
         let total_range = format!(
-            "{} - Present",
-            format_date(stats.first_contribution, format, today)
+            "{} - {}",
+            format_date(stats.first_contribution, format, today, locale),
+            locale.present
         );
         let _ = write!(
             body,
@@ -426,7 +514,7 @@ pub fn render_streak(
                 700,
                 28,
                 &fade("0.6"),
-                &esc(&format_number(stats.total_contributions, short)),
+                &esc(&number(stats.total_contributions, short)),
                 "Total Contributions big number"
             ),
             column_text(
@@ -437,7 +525,7 @@ pub fn render_streak(
                 400,
                 14,
                 &fade("0.7"),
-                &split_lines("Total Contributions", label_max, -9),
+                &column_lines(locale.total, label_max, -9, room, 14.0, locale),
                 "Total Contributions label"
             ),
             column_text(
@@ -448,7 +536,7 @@ pub fn render_streak(
                 400,
                 12,
                 &fade("0.8"),
-                &split_lines(&total_range, date_max, 0),
+                &column_lines(&total_range, date_max, 0, room, 12.0, locale),
                 "Total Contributions range"
             ),
         );
@@ -476,7 +564,7 @@ pub fn render_streak(
                 700,
                 14,
                 &fade("0.9"),
-                &split_lines(current_label, label_max, -9),
+                &column_lines(current_label, label_max, -9, room, 14.0, locale),
                 "Current Streak label"
             ),
             dates = column_text(
@@ -487,7 +575,14 @@ pub fn render_streak(
                 400,
                 12,
                 &fade("0.9"),
-                &split_lines(&range(&stats.current, format, today), date_max, 0),
+                &column_lines(
+                    &range(&stats.current, format, today, locale),
+                    date_max,
+                    0,
+                    room,
+                    12.0,
+                    locale
+                ),
                 "Current Streak range"
             ),
             x = num(x),
@@ -504,7 +599,7 @@ pub fn render_streak(
                 700,
                 28,
                 &number_animation,
-                &esc(&format_number(u64::from(stats.current.length), short)),
+                &esc(&number(u64::from(stats.current.length), short)),
                 "Current Streak big number"
             ),
         );
@@ -522,7 +617,7 @@ pub fn render_streak(
                 700,
                 28,
                 &fade("1.2"),
-                &esc(&format_number(u64::from(stats.longest.length), short)),
+                &esc(&number(u64::from(stats.longest.length), short)),
                 "Longest Streak big number"
             ),
             column_text(
@@ -533,7 +628,7 @@ pub fn render_streak(
                 400,
                 14,
                 &fade("1.3"),
-                &split_lines(longest_label, label_max, -9),
+                &column_lines(longest_label, label_max, -9, room, 14.0, locale),
                 "Longest Streak label"
             ),
             column_text(
@@ -544,7 +639,14 @@ pub fn render_streak(
                 400,
                 12,
                 &fade("1.4"),
-                &split_lines(&range(&stats.longest, format, today), date_max, 0),
+                &column_lines(
+                    &range(&stats.longest, format, today, locale),
+                    date_max,
+                    0,
+                    room,
+                    12.0,
+                    locale
+                ),
                 "Longest Streak range"
             ),
         );
@@ -555,17 +657,28 @@ pub fn render_streak(
         let days = stats
             .excluded_days
             .iter()
-            .map(|day| day.to_string())
+            .map(|day| {
+                if locale.is_english() {
+                    day.to_string()
+                } else {
+                    locale.weekdays[day.num_days_from_sunday() as usize].to_owned()
+                }
+            })
             .collect::<Vec<_>>()
             .join(", ");
+        let note = if locale.is_english() {
+            format!("Excluding {days}")
+        } else {
+            locale.text(&locale.excluding.replace("{days}", &days))
+        };
         let _ = write!(
             body,
-            "<g style='isolation: isolate'><!-- Excluded Days --><g transform='translate(5,{})'><text stroke-width='0' fill='{}' stroke='none' font-family='{}' font-weight='400' font-size='10px' font-style='normal'{}>Excluding {}</text></g></g>",
+            "<g style='isolation: isolate'><!-- Excluded Days --><g transform='translate(5,{})'><text stroke-width='0' fill='{}' stroke='none' font-family='{}' font-weight='400' font-size='10px' font-style='normal'{}>{}</text></g></g>",
             num(height - 8.0),
             esc(&colors.exclude_days_label),
             esc(FONT),
             fade("0.9"),
-            esc(&days),
+            esc(&note),
         );
     }
 
@@ -578,17 +691,33 @@ pub fn render_streak(
         h = num(height),
     );
     let _ = write!(svg, "<!-- repobeats streak theme: {} -->", options.theme.id);
-    let description = format!(
-        "{} contributions, a current streak of {} {unit} and a longest streak of {} {unit}",
-        format_number(stats.total_contributions, false),
-        stats.current.length,
-        stats.longest.length,
-        unit = if weekly { "weeks" } else { "days" },
-    );
+    let (title, description) = if locale.is_english() {
+        (
+            format!("GitHub streak stats of {login}"),
+            format!(
+                "{} contributions, a current streak of {} {unit} and a longest streak of {} {unit}",
+                format_number(stats.total_contributions, false),
+                stats.current.length,
+                stats.longest.length,
+                unit = if weekly { "weeks" } else { "days" },
+            ),
+        )
+    } else {
+        (
+            format!("{} · {login}", locale.total),
+            format!(
+                "{}: {}, {current_label}: {}, {longest_label}: {}",
+                locale.total,
+                number(stats.total_contributions, false),
+                stats.current.length,
+                stats.longest.length,
+            ),
+        )
+    };
     let _ = write!(
         svg,
-        "<title id='titleId'>GitHub streak stats of {}</title><desc id='descId'>{}</desc>",
-        esc(login),
+        "<title id='titleId'>{}</title><desc id='descId'>{}</desc>",
+        esc(&title),
         esc(&description)
     );
     let _ = write!(
@@ -613,12 +742,20 @@ pub fn render_streak(
         num(width - 1.0),
         num(height - 1.0),
     );
-    svg
+    if locale.is_english() {
+        svg
+    } else {
+        svg.replacen("<svg ", &format!("<svg xml:lang='{}' ", locale.tag), 1)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn english() -> &'static StreakLocale {
+        StreakLocale::of("en")
+    }
 
     fn d(text: &str) -> NaiveDate {
         NaiveDate::parse_from_str(text, "%Y-%m-%d").unwrap()
@@ -639,27 +776,33 @@ mod tests {
     #[test]
     fn php_style_dates() {
         let date = d("2026-03-01");
-        assert_eq!(php_date(date, "M j, Y"), "Mar 1, 2026");
-        assert_eq!(php_date(date, "d/m/y"), "01/03/26");
-        assert_eq!(php_date(date, "l jS F"), "Sunday 1st March");
-        assert_eq!(php_date(d("2026-03-22"), "jS"), "22nd");
-        assert_eq!(php_date(d("2026-03-11"), "jS"), "11th");
-        assert_eq!(php_date(date, "\\Y\\e\\a\\r Y"), "Year 2026");
-        assert_eq!(php_date(date, "D"), "Sun");
+        assert_eq!(php_date(date, "M j, Y", english()), "Mar 1, 2026");
+        assert_eq!(php_date(date, "d/m/y", english()), "01/03/26");
+        assert_eq!(php_date(date, "l jS F", english()), "Sunday 1st March");
+        assert_eq!(php_date(d("2026-03-22"), "jS", english()), "22nd");
+        assert_eq!(php_date(d("2026-03-11"), "jS", english()), "11th");
+        assert_eq!(php_date(date, "\\Y\\e\\a\\r Y", english()), "Year 2026");
+        assert_eq!(php_date(date, "D", english()), "Sun");
     }
 
     #[test]
     fn the_year_is_left_out_for_this_year_only() {
         let today = d("2026-12-01");
-        assert_eq!(format_date(d("2026-03-01"), None, today), "Mar 1");
-        assert_eq!(format_date(d("2024-03-01"), None, today), "Mar 1, 2024");
+        assert_eq!(
+            format_date(d("2026-03-01"), None, today, english()),
+            "Mar 1"
+        );
+        assert_eq!(
+            format_date(d("2024-03-01"), None, today, english()),
+            "Mar 1, 2024"
+        );
         // Text in [] is for other years only
         assert_eq!(
-            format_date(d("2026-03-01"), Some("j M[, Y]"), today),
+            format_date(d("2026-03-01"), Some("j M[, Y]"), today, english()),
             "1 Mar"
         );
         assert_eq!(
-            format_date(d("2024-03-01"), Some("j M[, Y]"), today),
+            format_date(d("2024-03-01"), Some("j M[, Y]"), today, english()),
             "1 Mar, 2024"
         );
     }

@@ -9,10 +9,12 @@
 //! panel, fonts and helpers it shares with the other repository cards are in
 //! `../render.rs` and `../render/helpers.rs`.
 
+mod locale;
 mod options;
 mod render;
 mod theme;
 
+pub use locale::{CONTRIBUTORS_LOCALES, ContributorsLocale, parse_contributors_locale};
 pub use options::{parse_theme, theme_ids};
 pub use render::render_contributors;
 pub use theme::{CONTRIBUTORS_THEMES, ContributorsTheme};

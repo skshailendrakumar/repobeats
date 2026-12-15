@@ -8,11 +8,13 @@
 //! The data comes from `Collector::streak_contributions` in `src/collector.rs`
 //! and the HTTP side from `src/server.rs` and `web/streak.html`.
 
+mod locale;
 mod options;
 mod render;
 mod stats;
 mod theme;
 
+pub use locale::{STREAK_LOCALES, StreakLocale, parse_streak_locale};
 pub use options::{DEFAULT_HEIGHT, DEFAULT_WIDTH, StreakColors, StreakOptions};
 pub use render::render_streak;
 pub use stats::{Streak, StreakMode, StreakStats, counted_days};

@@ -63,8 +63,16 @@ pub(super) fn isolate(id: &str, text: &str) -> String {
 /// The attributes that narrow `text` into `room` pixels when it is likely
 /// wider, for letters `size` pixels high. Empty when it fits.
 pub(super) fn fit(text: &str, room: f64, size: f64) -> String {
-    let width: f64 = text
-        .chars()
+    if text_width(text, size) > room {
+        format!(" textLength=\"{room}\" lengthAdjust=\"spacingAndGlyphs\"")
+    } else {
+        String::new()
+    }
+}
+
+/// The likely width of `text` in pixels, for letters `size` pixels high.
+pub(super) fn text_width(text: &str, size: f64) -> f64 {
+    text.chars()
         .map(|c| match u32::from(c) {
             // Marks that sit on a letter, and the isolates.
             0x0300..=0x036f | 0x0591..=0x05c7 | 0x064b..=0x065f | 0x2066..=0x2069 => 0.0,
@@ -79,10 +87,5 @@ pub(super) fn fit(text: &str, room: f64, size: f64) -> String {
             _ => 0.6,
         })
         .sum::<f64>()
-        * size;
-    if width > room {
-        format!(" textLength=\"{room}\" lengthAdjust=\"spacingAndGlyphs\"")
-    } else {
-        String::new()
-    }
+        * size
 }

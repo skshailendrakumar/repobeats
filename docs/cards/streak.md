@@ -50,3 +50,7 @@ The server also accepts `disable_animations=true`, the name github-readme-streak
 
 - English labels only, and dates in UTC.
 - Private contributions show only when the token belongs to that user and the profile shows them.
+
+## Language
+
+`locale=` translates the card. Add it to the card URL on the server, or to `streak_options` in the Action. The default is `en`. The server lists the 64 translated codes at `/locales?card=streak`. Codes work as on [Locales](locales.md). Other language codes are drawn in English. Translated cards write dates the way the language does. A custom `date_format` still works, with translated month and day names.

@@ -3,9 +3,10 @@
 use chrono::{Duration, NaiveDate};
 use repobeats::{
     card::{
-        ACTIVITY_LOCALES, CardOptions, GRAPH_LOCALES, GraphOptions, LANGUAGE_LOCALES,
-        LanguagesOptions, LanguagesSubject, OVERVIEW_LOCALES, parse_activity_locale,
-        parse_overview_locale, render_graph, render_languages,
+        ACTIVITY_LOCALES, CONTRIBUTORS_LOCALES, CardOptions, GRAPH_LOCALES, GraphOptions,
+        LANGUAGE_LOCALES, LanguagesOptions, LanguagesSubject, OVERVIEW_LOCALES, STREAK_LOCALES,
+        StreakOptions, parse_activity_locale, parse_contributors_locale, parse_overview_locale,
+        parse_streak_locale, render_graph, render_languages,
     },
     domain::RepositoryName,
     model::ContributionCalendar,
@@ -154,4 +155,19 @@ fn activity_and_overview_list_every_language() {
     assert_eq!(parse_activity_locale("pt_BR"), Some("pt-br"));
     assert_eq!(parse_overview_locale("de-AT"), Some("de"));
     assert_eq!(parse_overview_locale("xx"), None);
+}
+
+#[test]
+fn contributors_and_streak_list_every_language() {
+    let contributors: Vec<_> = CONTRIBUTORS_LOCALES.iter().map(|l| l.id).collect();
+    let streak: Vec<_> = STREAK_LOCALES.iter().map(|l| l.id).collect();
+    assert_eq!(contributors, IDS);
+    assert_eq!(streak, IDS);
+    assert_eq!(parse_contributors_locale("pt_BR"), Some("pt-br"));
+    assert_eq!(parse_streak_locale("af"), Some("en"));
+    assert_eq!(
+        StreakOptions::from_query("locale=de-AT").unwrap().locale,
+        "de"
+    );
+    assert!(StreakOptions::from_query("locale=xx").is_err());
 }
