@@ -3,7 +3,7 @@
 
 use std::fmt::Write as _;
 
-use super::theme::OverviewTheme;
+use super::{locale::OverviewLocale, theme::OverviewTheme};
 use crate::{
     card::{
         CardOptions,
@@ -23,7 +23,7 @@ struct Tile<'a> {
     width: u32,
     height: u32,
     stripe: &'a str,
-    name: &'a str,
+    name: String,
     value: String,
     value_size: u32,
     step: usize,
@@ -79,6 +79,7 @@ pub fn render_overview(
     }
     .styled(&options.style);
     let mut body = String::new();
+    let locale = OverviewLocale::of(options.locale);
 
     let header = if overview.description.is_some() {
         66
@@ -104,10 +105,26 @@ pub fn render_overview(
     let top = header + 10;
     let stripes = &palette.stripes;
     let first = [
-        (&stripes[0], "Stars", compact(overview.stars)),
-        (&stripes[1], "Forks", compact(overview.forks)),
-        (&stripes[2], "Open issues", compact(overview.open_issues)),
-        (&stripes[3], "Watchers", compact(overview.watchers)),
+        (
+            &stripes[0],
+            locale.text(locale.stars),
+            compact(overview.stars),
+        ),
+        (
+            &stripes[1],
+            locale.text(locale.forks),
+            compact(overview.forks),
+        ),
+        (
+            &stripes[2],
+            locale.text(locale.open_issues),
+            compact(overview.open_issues),
+        ),
+        (
+            &stripes[3],
+            locale.text(locale.watchers),
+            compact(overview.watchers),
+        ),
     ];
     for (index, (stripe, name, value)) in first.into_iter().enumerate() {
         tile(
@@ -130,15 +147,15 @@ pub fn render_overview(
     let second = [
         (
             &stripes[4],
-            "License",
+            locale.text(locale.license),
             overview
                 .license
                 .clone()
-                .unwrap_or_else(|| "None".to_owned()),
+                .unwrap_or_else(|| locale.text(locale.none)),
         ),
         (
             &stripes[5],
-            "Main language",
+            locale.text(locale.language),
             overview
                 .language
                 .clone()
@@ -146,19 +163,30 @@ pub fn render_overview(
         ),
         (
             &stripes[6],
-            "Last push",
+            locale.text(locale.last_push),
             overview.pushed_at.map_or_else(
                 || "n/a".to_owned(),
-                |at| relative(at, overview.generated_at),
+                // "3 days ago" needs plural rules, so translated cards show
+                // the date instead.
+                |at| {
+                    if locale.is_english() {
+                        relative(at, overview.generated_at)
+                    } else {
+                        at.format("%Y-%m-%d").to_string()
+                    }
+                },
             ),
         ),
         (
             &stripes[7],
-            "Latest release",
-            overview
-                .latest_release
-                .clone()
-                .unwrap_or_else(|| "none".to_owned()),
+            locale.text(locale.release),
+            overview.latest_release.clone().unwrap_or_else(|| {
+                if locale.is_english() {
+                    "none".to_owned()
+                } else {
+                    locale.text(locale.none)
+                }
+            }),
         ),
     ];
     for (index, (stripe, name, value)) in second.into_iter().enumerate() {
@@ -178,5 +206,10 @@ pub fn render_overview(
             palette,
         );
     }
-    finish(body, top + 80 + 60 + 2, options, theme.id, palette)
+    let svg = finish(body, top + 80 + 60 + 2, options, theme.id, palette);
+    if locale.is_english() {
+        svg
+    } else {
+        svg.replacen("<svg ", &format!("<svg xml:lang=\"{}\" ", locale.tag), 1)
+    }
 }

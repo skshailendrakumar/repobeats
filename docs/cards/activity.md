@@ -56,3 +56,7 @@ This card is the one used to show every theme: see the gallery in [Themes and co
 ```yaml
     style_options: bg_color=35,4158d0,c850c0&title_color=ffffff
 ```
+
+## Language
+
+`locale=` translates the card's labels. Add it to the card URL on the server, or to `style_options` in the Action. The default is `en`. The server lists the 64 translated codes at `/locales?card=activity`. Codes work as on [Locales](locales.md). Other language codes are drawn in English. Numbers, names and repository text stay as they are.

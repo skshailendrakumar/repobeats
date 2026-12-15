@@ -1,8 +1,8 @@
 # Locales
 
-[← Back to README](../README.md) · [All docs](README.md)
+[← Back to README](../../README.md) · [All docs](../README.md)
 
-`locale=` sets the language of the [graph](cards/graph.md) and [languages](cards/languages.md) cards. Both support the same 64 languages. The default is `en`.
+`locale=` sets the language of the [graph](graph.md), [languages](languages.md), [activity](activity.md) and [overview](overview.md) cards. All four support the same 64 languages. The default is `en`.
 
 ## Usage
 
@@ -33,6 +33,8 @@ For the languages card, use `card: languages` and `languages_options: locale=de`
 | --- | --- | --- |
 | Graph | Title, axis titles, summary row, dates | Your name, `custom_title`, error messages |
 | Languages | Title, "no data" line, screen reader description | Programming language names, `custom_title`, error messages |
+| Activity | Header, chart titles, legends, "last N days" | Contributor names, numbers, error messages |
+| Overview | Tile labels, "none" | Repository name, description, language, license |
 
 Translated cards use the digits 0 to 9.
 
@@ -118,7 +120,7 @@ Translated cards use the digits 0 to 9.
 
 ## API
 
-`GET /locales?card=graph` or `GET /locales?card=languages` returns the list the web pages use for their Language dropdown. Without `card`, it returns the graph list.
+`GET /locales?card=graph`, `languages`, `activity` or `overview` returns the list the web pages use for their Language dropdown. Without `card`, it returns the graph list.
 
 ```json
 [
@@ -133,7 +135,9 @@ Each card keeps its own words:
 
 - `src/card/graph/locale.rs`
 - `src/card/languages/locale.rs`
+- `src/card/activity/locale.rs`
+- `src/card/overview/locale.rs`
 
-Add or edit one entry in both files, then add the code to `IDS` in `tests/locale.rs` and to the table above. The web dropdowns and `/locales` pick it up without other changes.
+Add or edit one entry in all four files, then add the code to `IDS` in `tests/locale.rs` and to the table above. The web dropdowns and `/locales` pick it up without other changes.
 
 Translations need checks by native speakers, especially `am`, `as`, `bho`, `ceb`, `jv`, `kk`, `mai`, `my`, `ps`, `sd`, `su`, `yo`, `mi`, `ht`, `hy` and `rw`.

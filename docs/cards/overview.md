@@ -37,3 +37,9 @@ Stars, forks, open issues, watchers, license, main language, last push, latest r
 - Uses **2** API requests, so it works well without a token on a single public repository.
 - `period` has no effect on this card.
 - The SVG contains the repository description, license and latest release tag. If the repository is private and you commit the SVG to a public place, those details become public. See [Tokens and privacy](../tokens.md#what-ends-up-in-the-svg).
+
+## Language
+
+`locale=` translates the card's labels. Add it to the card URL on the server, or to `style_options` in the Action. The default is `en`. The server lists the 64 translated codes at `/locales?card=overview`. Codes work as on [Locales](locales.md). Other language codes are drawn in English. Numbers, names and repository text stay as they are.
+
+Translated cards show the date of the last push (`2026-11-03`) instead of "3 days ago".
