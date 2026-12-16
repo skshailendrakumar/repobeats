@@ -13,11 +13,11 @@ use super::{
     data::PinData,
     emoji::parse_emojis,
     icons,
-    locale::{archived_label, template_label},
+    locale::PinLocale,
     options::{MAX_DESCRIPTION_LINES, PIN_CARD_WIDTH, PinOptions},
     theme::PinTheme,
 };
-use crate::card::CardOptions;
+use crate::card::{CardOptions, locale_code::fit};
 
 /// Padding of the card, in pixels.
 const PADDING_X: f64 = 25.0;
@@ -243,9 +243,9 @@ fn icon_with_count(icon: &str, count: u64, test_id: &str) -> Option<(String, f64
     Some((markup, size))
 }
 
-fn badge(label: &str, color: &str) -> String {
+fn badge(label: &str, color: &str, narrow: &str) -> String {
     format!(
-        "<g data-testid=\"badge\" class=\"badge\" transform=\"translate(320, -18)\"><rect stroke=\"{color}\" stroke-width=\"1\" width=\"70\" height=\"20\" x=\"-12\" y=\"-14\" ry=\"10\" rx=\"10\"></rect><text x=\"23\" y=\"-5\" alignment-baseline=\"central\" dominant-baseline=\"central\" text-anchor=\"middle\" fill=\"{color}\">{label}</text></g>",
+        "<g data-testid=\"badge\" class=\"badge\" transform=\"translate(320, -18)\"><rect stroke=\"{color}\" stroke-width=\"1\" width=\"70\" height=\"20\" x=\"-12\" y=\"-14\" ry=\"10\" rx=\"10\"></rect><text x=\"23\" y=\"-5\" alignment-baseline=\"central\" dominant-baseline=\"central\" text-anchor=\"middle\" fill=\"{color}\"{narrow}>{label}</text></g>",
         color = esc(color),
         label = esc(label),
     )
@@ -257,6 +257,7 @@ fn badge(label: &str, color: &str) -> String {
 /// card animates.
 pub fn render_pin(data: &PinData, card: CardOptions, options: &PinOptions) -> String {
     let colors = Colors::resolve(&options.theme, options);
+    let locale = PinLocale::of(options.locale);
 
     let header = if options.show_owner {
         &data.name_with_owner
@@ -272,11 +273,8 @@ pub fn render_pin(data: &PinData, card: CardOptions, options: &PinOptions) -> St
         header.clone()
     };
 
-    let description = parse_emojis(
-        data.description
-            .as_deref()
-            .unwrap_or("No description provided"),
-    );
+    let fallback = locale.text(locale.no_description);
+    let description = parse_emojis(data.description.as_deref().unwrap_or(&fallback));
     let max_lines = options.description_lines.unwrap_or(MAX_DESCRIPTION_LINES) as usize;
     let lines = wrap_description(&description, max_lines);
     let line_count = options.description_lines.unwrap_or(lines.len() as u32);
@@ -301,19 +299,41 @@ pub fn render_pin(data: &PinData, card: CardOptions, options: &PinOptions) -> St
     footer.extend(icon_with_count(icons::STAR, data.stars, "stargazers"));
     footer.extend(icon_with_count(icons::FORK, data.forks, "forkcount"));
 
+    // The badge is 70 px wide: a longer word gets narrower letters.
+    let badge_of = |word: &str| {
+        let label = locale.text(word);
+        let narrow = if locale.is_english() {
+            String::new()
+        } else {
+            fit(word, 54.0, 11.0)
+        };
+        badge(&label, &colors.text, &narrow)
+    };
     let badge = if data.template {
-        badge(template_label(options.locale), &colors.text)
+        badge_of(locale.template)
     } else if data.archived {
-        badge(archived_label(options.locale), &colors.text)
+        badge_of(locale.archived)
     } else {
         String::new()
     };
 
     let mut spoken = format!("{}.", esc(&description));
     if let Some(language) = &data.language {
-        let _ = write!(spoken, " Language: {}.", esc(&language.name));
+        let _ = write!(
+            spoken,
+            " {}: {}.",
+            esc(locale.language),
+            esc(&language.name)
+        );
     }
-    let _ = write!(spoken, " Stars: {}. Forks: {}.", data.stars, data.forks);
+    let _ = write!(
+        spoken,
+        " {}: {}. {}: {}.",
+        esc(locale.stars),
+        data.stars,
+        esc(locale.forks),
+        data.forks
+    );
 
     let animations = if card.animate {
         ""
@@ -364,7 +384,11 @@ pub fn render_pin(data: &PinData, card: CardOptions, options: &PinOptions) -> St
         height - 75,
         flex_row(&footer, 25.0),
     );
-    svg
+    if locale.is_english() {
+        svg
+    } else {
+        svg.replacen("<svg ", &format!("<svg xml:lang=\"{}\" ", locale.tag), 1)
+    }
 }
 
 #[cfg(test)]

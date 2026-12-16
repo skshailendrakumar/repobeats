@@ -7,7 +7,8 @@
 //!   language colors (`language_colors.json`)
 //! - `emoji.rs`: `:rocket:` style shortcodes in descriptions
 //! - `icons.rs`: the icons of the card
-//! - `locale.rs`: the words of the Template and Archived badges (`locale=`)
+//! - `locale.rs`: the words of the card (`locale=`): the badges, "no description" and the
+//!   labels read out to screen readers
 //! - `render.rs`: the SVG ([`render_pin`])
 //!
 //! The data is fetched by `Collector::pin` in `src/collector.rs` and the HTTP
@@ -25,7 +26,7 @@ mod theme;
 
 pub use data::{PinData, PinLanguage, language_color};
 pub(crate) use emoji::parse_emojis;
-pub(crate) use locale::{locale_list, parse_locale};
+pub use locale::{PIN_LOCALES, PinLocale, parse_pin_locale};
 pub use options::{MAX_DESCRIPTION_LINES, PIN_CARD_WIDTH, PinColors, PinOptions};
 pub use render::render_pin;
 pub use theme::{PIN_THEMES, PinTheme};
