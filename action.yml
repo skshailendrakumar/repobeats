@@ -19,7 +19,7 @@ inputs:
     required: false
     default: ''
   card:
-    description: "Which card to draw: `activity` (issues, pull requests, pushes, top contributors), `languages` (language breakdown of one repository, or of all of a user's repositories when you set `user` and no `repo`), `contributors` (ranked contributors with bars) or `overview` (stars, forks, issues, license, last push, latest release) or `graph` (line graph of a GitHub profile's daily contributions: set `user`, see `graph_options`) or `streak` (total contributions, current streak and longest streak of a GitHub profile: set `user`, see `streak_options`) or `stats` (stars, commits, pull requests, issues, contributions and a rank of a GitHub profile: set `user`, see `stats_options`) or `pin` (one repository with its description, language, stars and forks: set `repo`, see `pin_options`) or `gist` (one gist with its description, language, stars and forks: set `gist_id`, see `gist_options`) or `trophy` (ranked trophies of a GitHub profile: set `user`, see `trophy_options`)."
+    description: "Which card to draw: `activity` (issues, pull requests, pushes, top contributors), `languages` (language breakdown of one repository, or of all of a user's repositories when you set `user` and no `repo`), `contributors` (ranked contributors with bars) or `overview` (stars, forks, issues, license, last push, latest release) or `graph` (line graph of a GitHub profile's daily contributions: set `user`, see `graph_options`) or `streak` (total contributions, current streak and longest streak of a GitHub profile: set `user`, see `streak_options`) or `stats` (stars, commits, pull requests, issues, contributions and a rank of a GitHub profile: set `user`, see `stats_options`) or `pin` (one repository with its description, language, stars and forks: set `repo`, see `pin_options`) or `gist` (one gist with its description, language, stars and forks: set `gist_id`, see `gist_options`) or `trophy` (ranked trophies of a GitHub profile: set `user`, see `trophy_options`) or `hero` (profile photo as a mosaic, name as a dot banner, bio and city: set `user`, see `hero_options`)."
     required: false
     default: activity
   theme:
@@ -76,6 +76,14 @@ inputs:
     default: ''
   trophy_options:
     description: "Only for `card: trophy`. URL query string with the trophy options, for example `theme=onedark&column=4&rank=-C,-B`. Supported: theme, column (-1 for one row), row, margin-w, margin-h, no-bg, no-frame, title, rank."
+    required: false
+    default: ''
+  hero_options:
+    description: "Only for `card: hero`. URL query string with the hero options, for example `theme=ice&portrait_color=original`. Supported: theme (ember, matrix, ice, violet, mono), accent, name, description, location, portrait_color (theme or original), cells, hide_portrait, hide_border. The name, bio, city and photo come from the GitHub profile; the options replace them."
+    required: false
+    default: ''
+  hero_image:
+    description: "Only for `card: hero`. Path, relative to the workspace, of a PNG, JPEG, GIF or WebP file to use instead of the GitHub profile photo."
     required: false
     default: ''
   filename:

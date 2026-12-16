@@ -17,6 +17,8 @@ svg = "0.18.0"
 thiserror = "2.0.16"
 tokio = { version = "1.47.1", features = ["macros", "rt-multi-thread", "time", "net", "signal"] }
 axum = { version = "0.8", optional = true, default-features = false, features = ["http1", "tokio"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+http-body-util = "0.1.5"
 
 [features]
 # The HTTP server and its params page: `cargo run --features server --bin repobeats-server`.

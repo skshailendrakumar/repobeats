@@ -5,13 +5,13 @@ use chrono::Utc;
 use repobeats::{
     card::{
         ActivityTheme, CardKind, CardOptions, CardRenderer, CardSize, CardStyle, ColorScheme,
-        ContributorsTheme, GistOptions, GraphOptions, LanguagesOptions, LanguagesSubject,
-        OverviewTheme, PeriodDays, PinOptions, StatsOptions, StreakOptions, SvgCardRenderer,
-        TrophyOptions, activity_theme_ids, compute_streak, contributors_theme_ids, graph_dates,
-        overview_theme_ids, parse_activity_locale, parse_activity_theme, parse_contributors_locale,
-        parse_contributors_theme, parse_gist_id, parse_overview_locale, parse_overview_theme,
-        render_contributors, render_gist, render_graph, render_languages, render_overview,
-        render_pin, render_stats, render_streak, render_trophy,
+        ContributorsTheme, GistOptions, GraphOptions, HeroOptions, LanguagesOptions,
+        LanguagesSubject, OverviewTheme, PeriodDays, PinOptions, StatsOptions, StreakOptions,
+        SvgCardRenderer, TrophyOptions, activity_theme_ids, compute_streak, contributors_theme_ids,
+        graph_dates, overview_theme_ids, parse_activity_locale, parse_activity_theme,
+        parse_contributors_locale, parse_contributors_theme, parse_gist_id, parse_overview_locale,
+        parse_overview_theme, render_contributors, render_gist, render_graph, render_hero,
+        render_languages, render_overview, render_pin, render_stats, render_streak, render_trophy,
     },
     collector::Collector,
     domain::{RepositoryName, parse_username},
@@ -21,7 +21,7 @@ const USAGE: &str = "\
 repobeats: write a GitHub repository activity card to an SVG file.
 
 Usage: repobeats [--repo OWNER/NAME] [--user OWNER]
-                 [--card activity|languages|contributors|overview|graph|streak|stats|pin|gist|trophy]
+                 [--card activity|languages|contributors|overview|graph|streak|stats|pin|gist|trophy|hero]
                  [--theme light|dark|github-dimmed|dracula|nord|tokyo-night|solarized-light|
                           aurora|neon-nights|sunset|emerald|ultraviolet|
                           cyber-lime|crimson|gold-rush|bubblegum|mint-fresh|
@@ -36,6 +36,7 @@ Usage: repobeats [--repo OWNER/NAME] [--user OWNER]
                  (locale=de in any card's options, such as --pin-options or --streak-options, translates the card)
                  [--gist-id GIST_ID] [--gist-options \"theme=radical&show_owner=true\"]
                  [--trophy-options \"theme=onedark&column=4\"]
+                 [--hero-options \"theme=ember&portrait_color=original\"] [--hero-image PHOTO]
                  [--graph-options \"days=31&area=true&line=58a6ff\"]
                  [--filename FILE.svg] [--max-pages N]
 
@@ -111,6 +112,14 @@ pull requests, repositories, reviews and account age of a GitHub profile (needs
 query string (theme, column, row, margin-w, margin-h, no-bg, no-frame, title,
 rank).
 
+--card hero draws a profile card: the photo as a mosaic of cells that follows
+the real image, the name as a dot-matrix banner, the bio and the city (needs
+--user; a token is optional for a public profile). It has its own themes
+(ember, matrix, ice, violet, mono). Extra options go in --hero-options as a URL
+query string (theme, accent, name, description, location, portrait_color=theme|
+original, cells, hide_portrait, hide_border). --hero-image PHOTO uses a local
+PNG, JPEG, GIF or WebP file instead of the profile photo.
+
 --card graph draws the contribution line graph of a GitHub profile (the daily
 counts on the user's contribution calendar). It takes --user (no --repo) and
 needs a token. The graph has its own list of themes, so --theme is read from
@@ -139,6 +148,8 @@ struct Args {
     gist_id: Option<String>,
     gist_options: Option<String>,
     trophy_options: Option<String>,
+    hero_options: Option<String>,
+    hero_image: Option<String>,
     filename: Option<String>,
     max_pages: Option<String>,
 }
@@ -170,6 +181,8 @@ impl Args {
                 "--gist-id" => &mut args.gist_id,
                 "--gist-options" => &mut args.gist_options,
                 "--trophy-options" => &mut args.trophy_options,
+                "--hero-options" => &mut args.hero_options,
+                "--hero-image" => &mut args.hero_image,
                 "--filename" => &mut args.filename,
                 "--max-pages" => &mut args.max_pages,
                 other => bail!("unknown argument `{other}`\n\n{USAGE}"),
@@ -268,6 +281,7 @@ async fn repository_card(
         CardKind::Pin => bail!("the pin card is drawn by `run`"),
         CardKind::Gist => bail!("the gist card is drawn by `run`"),
         CardKind::Trophy => bail!("the trophy card is of a user, not a repository"),
+        CardKind::Hero => bail!("the hero card is of a user, not a repository"),
     })
 }
 
@@ -275,7 +289,7 @@ async fn run() -> Result<()> {
     let mut args = Args::parse()?;
     let kind = enum_value::<CardKind>(
         pick(args.card.take(), "CARD"),
-        "card (activity, languages, contributors, overview, graph, streak, stats, pin, gist or trophy)",
+        "card (activity, languages, contributors, overview, graph, streak, stats, pin, gist, trophy or hero)",
     )?;
     // Every card has its own theme list, in its own folder under `src/card/`.
     let theme_arg = pick(args.theme.take(), "THEME");
@@ -287,6 +301,7 @@ async fn run() -> Result<()> {
         | CardKind::Stats
         | CardKind::Pin
         | CardKind::Gist
+        | CardKind::Hero
         | CardKind::Trophy => theme_arg,
         CardKind::Activity => {
             themes.activity = repository_theme(
@@ -446,6 +461,20 @@ async fn run() -> Result<()> {
             TrophyOptions::from_query(&query)
         })
         .transpose()?;
+    let hero = (options.kind == CardKind::Hero)
+        .then(|| {
+            let query = pick(args.hero_options.take(), "HERO_OPTIONS").unwrap_or_default();
+            // `--theme` goes first, so a `theme=` inside --hero-options wins.
+            let query = match graph_theme.clone() {
+                Some(theme) => format!(
+                    "theme={}&{query}",
+                    form_urlencoded::byte_serialize(theme.as_bytes()).collect::<String>()
+                ),
+                None => query,
+            };
+            HeroOptions::from_query(&query)
+        })
+        .transpose()?;
     let languages = (options.kind == CardKind::Languages)
         .then(|| {
             let query =
@@ -504,6 +533,21 @@ async fn run() -> Result<()> {
             .await?;
         let data = user.summarize(&stats.exclude_repo, stats.include_all_commits);
         render_stats(&data, options, &stats)?
+    } else if let Some(hero) = hero {
+        let login = username(&mut args)?;
+        let data = match pick(args.hero_image.take(), "HERO_IMAGE") {
+            Some(path) => {
+                eprintln!("repobeats: collecting the profile of {login}, photo from {path}");
+                let photo = fs::read(&path)
+                    .with_context(|| format!("could not read the photo `{path}`"))?;
+                collector.hero(&login).await?.with_avatar(photo)
+            }
+            None => {
+                eprintln!("repobeats: collecting the profile of {login}");
+                collector.hero(&login).await?
+            }
+        };
+        render_hero(&data, options, &hero)
     } else if let Some(trophy) = trophy {
         let login = username(&mut args)?;
         eprintln!("repobeats: collecting the trophies of {login}");
