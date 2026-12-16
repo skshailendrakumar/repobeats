@@ -56,7 +56,7 @@ If the GraphQL request fails, the card is drawn without the counts rather than f
 | `hide_border` | Leave the border out | `false` |
 | `card_height` | Card height in pixels, 100 to 1000. The card is as tall as its text needs when left out. It can be made up to 10 pixels lower than that, and no lower, so the footer never runs into the description. The footer stays at the bottom edge, so extra height opens up between the description and the footer. A value that is not a number is ignored. | as tall as the text needs |
 | `border_radius` | Corner radius. Anything that is not a number of 0 or more is ignored. | 4.5 |
-| `locale` | Checked against the 46 languages of github-readme-stats (`en`, `de`, `pt-br`, ...). The gist card has no translated text, so it changes nothing there either. | `en` |
+| `locale` | A language code, see [Language](#language) | `en` |
 | `title_color`, `icon_color`, `text_color`, `bg_color`, `border_color` | Colors as hex (3, 4, 6 or 8 digits). `bg_color` also takes a gradient `35,4158d0,c850c0,ffcc70`. A value that is not a color is ignored. | the theme |
 
 As in github-readme-stats, a wrong number or color does not stop the card: it is drawn with the default, so an image in a README does not break over a typo. A wrong `theme` or `locale` is an error with a message.
@@ -68,3 +68,7 @@ As in github-readme-stats, a wrong number or color does not stop the card: it is
 - Without a token the card has no star count (see above). The original always needs a token.
 - The default theme is `default`, as in the original. The pin card uses `default-repocard`.
 - `cache_seconds` is not read. The server keeps one fetch per gist for `REPOBEATS_CACHE_SECONDS`, and draws every theme and option from it.
+
+## Language
+
+`locale=` translates the card. Add it to the card URL on the server, or to `gist_options` in the Action. The default is `en`. The server lists the 64 translated codes at `/locales?card=gist`. Codes work as on [Locales](locales.md). Other language codes are drawn in English. It translates "No description provided" and the labels read out to screen readers. The gist name, its description and the language name stay as they are.
