@@ -28,8 +28,9 @@ pub use contributors::{
 };
 pub use fill::{FILL_HINT, Fill, Gradient, MAX_GRADIENT_STOPS};
 pub use gist::{
-    GIST_CARD_WIDTH, GIST_COUNTS_QUERY, GIST_MAX_DESCRIPTION_LINES, GIST_THEMES, GistColors,
-    GistData, GistLanguage, GistOptions, GistTheme, parse_gist_id, render_gist,
+    GIST_CARD_WIDTH, GIST_COUNTS_QUERY, GIST_LOCALES, GIST_MAX_DESCRIPTION_LINES, GIST_THEMES,
+    GistColors, GistData, GistLanguage, GistLocale, GistOptions, GistTheme, parse_gist_id,
+    parse_gist_locale, render_gist,
 };
 pub use graph::{
     Background, GRAPH_LOCALES, GRAPH_THEMES, GraphColors, GraphError, GraphLocale, GraphOptions,
@@ -46,8 +47,8 @@ pub use overview::{
     parse_theme as parse_overview_theme, render_overview, theme_ids as overview_theme_ids,
 };
 pub use pin::{
-    MAX_DESCRIPTION_LINES, PIN_CARD_WIDTH, PIN_THEMES, PinColors, PinData, PinLanguage, PinOptions,
-    PinTheme, language_color, render_pin,
+    MAX_DESCRIPTION_LINES, PIN_CARD_WIDTH, PIN_LOCALES, PIN_THEMES, PinColors, PinData,
+    PinLanguage, PinLocale, PinOptions, PinTheme, language_color, parse_pin_locale, render_pin,
 };
 pub use stats::{
     DEFAULT_LINE_HEIGHT, MAX_REPOSITORY_PAGES, NumberFormat, REPOSITORIES_QUERY, Rank, RankIcon,

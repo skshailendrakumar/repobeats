@@ -33,7 +33,7 @@ Usage: repobeats [--repo OWNER/NAME] [--user OWNER]
                  [--stats-options \"theme=radical&show_icons=true\"]
                  [--pin-options \"theme=radical&show_owner=true\"]
                  [--style-options \"bg_color=45,0d1117,161b22&title_color=ff7b72\"]
-                 (locale=de there, or in --streak-options, translates the card)
+                 (locale=de in any card's options, such as --pin-options or --streak-options, translates the card)
                  [--gist-id GIST_ID] [--gist-options \"theme=radical&show_owner=true\"]
                  [--trophy-options \"theme=onedark&column=4\"]
                  [--graph-options \"days=31&area=true&line=58a6ff\"]
