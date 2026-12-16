@@ -28,6 +28,8 @@ pub enum CardKind {
     Gist,
     /// A row of trophies ranked from a user's activity.
     Trophy,
+    /// A profile photo as a mosaic, the name as a dot banner, the bio and the city.
+    Hero,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq)]

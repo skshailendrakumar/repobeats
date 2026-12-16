@@ -19,7 +19,7 @@ use tokio::task::JoinSet;
 
 use crate::{
     card::{
-        GIST_COUNTS_QUERY, GistData, MAX_REPOSITORY_PAGES, PinData, REPOSITORIES_QUERY,
+        GIST_COUNTS_QUERY, GistData, HeroData, MAX_REPOSITORY_PAGES, PinData, REPOSITORIES_QUERY,
         TROPHY_QUERY, TrophyData, USER_QUERY, UserStats, parse_repositories_page,
     },
     domain::RepositoryName,
@@ -503,6 +503,66 @@ impl Collector {
             Ok(answer) => data.with_counts(&answer),
             Err(_) => data,
         })
+    }
+
+    /// The hero card's facts: the profile (one request, no token needed for a
+    /// public profile) and the profile photo.
+    ///
+    /// The photo is fetched with a separate client that has no token, so the
+    /// token never goes to the avatar host. If the photo cannot be fetched the
+    /// card is still drawn, with an empty portrait.
+    pub async fn hero(&self, login: &str) -> Result<HeroData> {
+        let user = self
+            .client
+            .get::<Value, _, ()>(format!("/users/{login}"), None::<&()>)
+            .await
+            .map_err(|error| {
+                if status(&error) == Some(404) {
+                    anyhow::anyhow!("GitHub returned 404 for hero: user `{login}` was not found")
+                } else {
+                    let hint = request_hint("profile", &error);
+                    anyhow::Error::new(error).context(hint)
+                }
+            })?;
+        let data = HeroData::from_json(&user)
+            .with_context(|| format!("GitHub returned no profile for user `{login}`"))?;
+        let Some(url) = HeroData::avatar_url(&user) else {
+            return Ok(data);
+        };
+        Ok(match self.download(&url).await {
+            Ok(bytes) => data.with_avatar(bytes),
+            Err(error) => {
+                eprintln!("repobeats: the profile photo of {login} was not fetched: {error:#}");
+                data
+            }
+        })
+    }
+
+    /// The bytes behind a public `https://` address, at most 2 MB (a 400 px
+    /// avatar is far smaller, and the server keeps it in memory).
+    async fn download(&self, url: &str) -> Result<Vec<u8>> {
+        use http_body_util::BodyExt as _;
+        const LIMIT: usize = 2 * 1024 * 1024;
+        let client = Octocrab::builder()
+            .build()
+            .context("failed to build the photo client")?;
+        let response = client
+            ._get(url)
+            .await
+            .with_context(|| format!("request to {url} failed"))?;
+        if !response.status().is_success() {
+            bail!("{url} answered {}", response.status());
+        }
+        let bytes = response
+            .into_body()
+            .collect()
+            .await
+            .context("the photo was cut off")?
+            .to_bytes();
+        if bytes.len() > LIMIT {
+            bail!("the photo is larger than 2 MB");
+        }
+        Ok(bytes.to_vec())
     }
 
     async fn get_json(&self, route: &str, what: &str) -> Result<Value> {

@@ -68,6 +68,10 @@ Ranked trophies for a GitHub profile, a port of github-profile-trophy with its 2
 
 <img alt="Trophy card" src="docs/assets/trophy-default.svg">
 
+### [`card: hero`](docs/cards/hero.md)
+
+A profile card for a README: your photo as a mosaic of cells that follows the real image, your name as a dot-matrix banner, your bio and your city.
+
 ### [`card: overview`](docs/cards/overview.md)
 
 Stars, forks, open issues, watchers, license, last push, latest release.
@@ -133,6 +137,7 @@ Then embed the file:
 | [`pin`](docs/cards/pin.md) | One repository with its description, language, stars and forks, with the github-readme-stats themes. |
 | [`gist`](docs/cards/gist.md) | One gist with its description, language, stars and forks, with the github-readme-stats themes. |
 | [`trophy`](docs/cards/trophy.md) | Ranked trophies for a GitHub profile, with the github-profile-trophy themes. |
+| [`hero`](docs/cards/hero.md) | A profile card: the photo as a mosaic that follows the real image, the name as a dot banner, the bio and the city. |
 
 ### Guides
 

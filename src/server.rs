@@ -36,8 +36,11 @@
 //! stars, commits, followers and more) and `/trophy` alone the page that builds
 //! it.
 //!
+//! `GET /hero?username=name` returns the hero card (the profile photo as a mosaic,
+//! the name as a dot banner, the bio and the city) and `/hero` alone the page that
+//! builds its URL.
 //! `GET /locales?card=graph|languages|activity|overview|contributors|streak|stats|trophy|pin|gist` lists the translated languages of a card.
-//! `GET /themes?card=graph|languages|overview|streak|stats|pin|gist|trophy` lists the themes of one card.
+//! `GET /themes?card=graph|languages|overview|streak|stats|pin|gist|trophy|hero` lists the themes of one card.
 //! Every card has its own list (`GRAPH_THEMES`, `LANGUAGE_THEMES`,
 //! `STREAK_THEMES`, `STATS_THEMES`, `PIN_THEMES`, `GIST_THEMES`, `TROPHY_THEMES`,
 //! `OVERVIEW_THEMES`,
@@ -73,16 +76,16 @@ use repobeats::{
         ACTIVITY_LOCALES, ACTIVITY_THEMES, ActivityTheme, CONTRIBUTORS_LOCALES,
         CONTRIBUTORS_THEMES, CardKind, CardOptions, CardRenderer, CardSize, ColorScheme,
         ContributorsTheme, GIST_LOCALES, GIST_THEMES, GRAPH_LOCALES, GRAPH_THEMES, GistData,
-        GistOptions, GraphOptions, LANGUAGE_LOCALES, LANGUAGE_THEMES, LanguagesOptions,
-        LanguagesSubject, OVERVIEW_LOCALES, OVERVIEW_THEMES, OverviewTheme, PIN_LOCALES,
-        PIN_THEMES, PeriodDays, PinData, PinOptions, STATS_LOCALES, STATS_THEMES, STREAK_LOCALES,
-        STREAK_THEMES, StatsOptions, StreakOptions, SvgCardRenderer, TROPHY_LOCALES, TROPHY_THEMES,
-        TrophyData, TrophyOptions, UserStats, activity_theme_ids, compute_streak,
-        contributors_theme_ids, graph_dates, overview_theme_ids, parse_activity_locale,
-        parse_activity_theme, parse_contributors_locale, parse_contributors_theme, parse_gist_id,
-        parse_overview_locale, parse_overview_theme, render_contributors, render_gist,
-        render_graph, render_graph_error, render_languages, render_overview, render_pin,
-        render_stats, render_streak, render_trophy,
+        GistOptions, GraphOptions, HERO_THEMES, HeroData, HeroOptions, LANGUAGE_LOCALES,
+        LANGUAGE_THEMES, LanguagesOptions, LanguagesSubject, OVERVIEW_LOCALES, OVERVIEW_THEMES,
+        OverviewTheme, PIN_LOCALES, PIN_THEMES, PeriodDays, PinData, PinOptions, STATS_LOCALES,
+        STATS_THEMES, STREAK_LOCALES, STREAK_THEMES, StatsOptions, StreakOptions, SvgCardRenderer,
+        TROPHY_LOCALES, TROPHY_THEMES, TrophyData, TrophyOptions, UserStats, activity_theme_ids,
+        compute_streak, contributors_theme_ids, graph_dates, overview_theme_ids,
+        parse_activity_locale, parse_activity_theme, parse_contributors_locale,
+        parse_contributors_theme, parse_gist_id, parse_overview_locale, parse_overview_theme,
+        render_contributors, render_gist, render_graph, render_graph_error, render_hero,
+        render_languages, render_overview, render_pin, render_stats, render_streak, render_trophy,
     },
     collector::Collector,
     domain::{RepositoryName, parse_username},
@@ -151,6 +154,7 @@ pages! {
     PIN_PAGE = "pin.html",
     GIST_PAGE = "gist.html",
     TROPHY_PAGE = "trophy.html",
+    HERO_PAGE = "hero.html",
     OVERVIEW_PAGE = "overview.html",
     ACTIVITY_PAGE = "activity.html",
     CONTRIBUTORS_PAGE = "contributors.html",
@@ -219,6 +223,8 @@ struct App {
     gists: Memo<GistData>,
     /// What the trophies of a user are awarded from, by lowercased login.
     trophies: Memo<TrophyData>,
+    /// A profile and its photo, by lowercased login (for the hero card).
+    heroes: Memo<HeroData>,
     /// Collectors with the spare tokens of the trophy card.
     spare_collectors: Vec<Collector>,
     /// Owners the repository cards may be drawn for. Empty allows every owner.
@@ -930,6 +936,83 @@ async fn trophy_card(app: &App, query: &str) -> Response {
     )
 }
 
+/// `/hero`: the hero card of `username`, or the page that builds its URL.
+async fn hero(State(app): State<Arc<App>>, RawQuery(query): RawQuery) -> Response {
+    let query = query.unwrap_or_default();
+    if !names_a_target(&query, &["user", "username"]) {
+        return Html(HERO_PAGE.as_str()).into_response();
+    }
+    hero_card(&app, &query).await
+}
+
+async fn hero_card(app: &App, query: &str) -> Response {
+    let pairs = form_urlencoded::parse(query.as_bytes())
+        .map(|(key, value)| (key.to_ascii_lowercase(), value.trim().to_owned()))
+        .filter(|(_, value)| !value.is_empty())
+        .collect::<Vec<_>>();
+    let get = |name: &str| {
+        pairs
+            .iter()
+            .rev()
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.as_str())
+    };
+    let Some(username) = get("username").or_else(|| get("user")) else {
+        return failure(
+            StatusCode::BAD_REQUEST,
+            &ParamError::Missing("username").to_string(),
+        );
+    };
+    let Ok(login) = parse_username(username) else {
+        let error = invalid("username", username, "use a GitHub username");
+        return failure(StatusCode::BAD_REQUEST, &error.to_string());
+    };
+    let card = match card_options(&get) {
+        Ok(card) => card,
+        Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
+    };
+    let options = match HeroOptions::from_pairs(pairs.iter().map(|(k, v)| (k.as_str(), v.as_str())))
+    {
+        Ok(options) => options,
+        Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
+    };
+    if let Some(refusal) = refuse_owner(app, &login) {
+        return refusal;
+    }
+    // The profile and its photo are cached, so every theme and color of a
+    // user is drawn from one fetch.
+    let key = login.to_ascii_lowercase();
+    let data = match app.heroes.get(&key, app.ttl) {
+        Some(data) => data,
+        None => match fetch_hero(app, &login).await {
+            Ok(data) => {
+                let data = Arc::new(data);
+                app.heroes.put(key, Arc::clone(&data), app.ttl);
+                data
+            }
+            Err(error) => return github_failure(&login, &error),
+        },
+    };
+    svg(
+        StatusCode::OK,
+        "public, max-age=1800",
+        render_hero(&data, card, &options),
+    )
+}
+
+async fn fetch_hero(app: &App, login: &str) -> Result<HeroData> {
+    let mut result = app.collector.hero(login).await;
+    for collector in &app.spare_collectors {
+        match &result {
+            Err(error) if is_token_failure(&error.to_string()) => {
+                result = collector.hero(login).await;
+            }
+            _ => break,
+        }
+    }
+    result
+}
+
 /// Asks GitHub with the first token, then with each spare one while the answer
 /// is about the token (missing, rejected or rate limited).
 async fn fetch_trophy(app: &App, login: &str) -> Result<TrophyData> {
@@ -1181,7 +1264,7 @@ async fn themes(RawQuery(query): RawQuery) -> Response {
         Some(card) => match parse_enum::<CardKind>(
             "card",
             &card,
-            "use graph, languages, overview, streak, stats, pin, gist, trophy, activity or contributors",
+            "use graph, languages, overview, streak, stats, pin, gist, trophy, hero, activity or contributors",
         ) {
             Ok(kind) => kind,
             Err(error) => {
@@ -1290,6 +1373,18 @@ fn themes_of(kind: CardKind) -> Vec<serde_json::Value> {
                 serde_json::Value::Object(entry)
             })
             .collect(),
+        CardKind::Hero => HERO_THEMES
+            .iter()
+            .map(|theme| {
+                let mut entry = serde_json::Map::new();
+                entry.insert("id".into(), theme.id.into());
+                entry.insert("name".into(), theme.name.into());
+                for (name, color) in theme.colors() {
+                    entry.insert(name.into(), color.into());
+                }
+                serde_json::Value::Object(entry)
+            })
+            .collect(),
         CardKind::Overview => OVERVIEW_THEMES
             .iter()
             .map(|theme| {
@@ -1384,6 +1479,7 @@ async fn main() -> Result<()> {
         pins: Memo::new(),
         gists: Memo::new(),
         trophies: Memo::new(),
+        heroes: Memo::new(),
         spare_collectors: ["GITHUB_TOKEN1", "GITHUB_TOKEN2"]
             .iter()
             .filter_map(|name| env::var(name).ok().filter(|value| !value.trim().is_empty()))
@@ -1409,6 +1505,7 @@ async fn main() -> Result<()> {
         .route("/pin", get(pin))
         .route("/gist", get(gist))
         .route("/trophy", get(trophy))
+        .route("/hero", get(hero))
         .route(
             "/languages.html",
             get(|RawQuery(query): RawQuery| async move { moved_page("/languages", query) }),
@@ -1446,6 +1543,10 @@ async fn main() -> Result<()> {
             get(|RawQuery(query): RawQuery| async move { moved("/trophy", query) }),
         )
         .route(
+            "/hero.html",
+            get(|RawQuery(query): RawQuery| async move { moved("/hero", query) }),
+        )
+        .route(
             "/index.html",
             get(|RawQuery(query): RawQuery| async move { moved("/", query) }),
         )
@@ -1474,7 +1575,7 @@ mod tests {
 
     #[test]
     fn every_page_gets_the_shared_top_bar_and_footer() {
-        let pages: [(&str, &LazyLock<String>); 10] = [
+        let pages: [(&str, &LazyLock<String>); 11] = [
             ("/", &PAGE),
             ("/languages", &LANGUAGES_PAGE),
             ("/streak", &STREAK_PAGE),
@@ -1482,6 +1583,7 @@ mod tests {
             ("/pin", &PIN_PAGE),
             ("/gist", &GIST_PAGE),
             ("/trophy", &TROPHY_PAGE),
+            ("/hero", &HERO_PAGE),
             ("/overview", &OVERVIEW_PAGE),
             ("/activity", &ACTIVITY_PAGE),
             ("/contributors", &CONTRIBUTORS_PAGE),
@@ -1507,7 +1609,7 @@ mod tests {
                 "{route}"
             );
             // the links of the top bar are the same on every page
-            for link in ["/activity", "/contributors", "/trophy", "/gist"] {
+            for link in ["/activity", "/contributors", "/trophy", "/hero", "/gist"] {
                 assert!(
                     html.contains(&format!("href=\"{link}\"")),
                     "{route} lacks {link}"
@@ -1650,6 +1752,7 @@ mod tests {
         assert_eq!(ids(CardKind::Pin).len(), PIN_THEMES.len());
         assert_eq!(ids(CardKind::Gist).len(), GIST_THEMES.len());
         assert_eq!(ids(CardKind::Trophy).len(), TROPHY_THEMES.len());
+        assert_eq!(ids(CardKind::Hero).len(), HERO_THEMES.len());
     }
 
     #[test]

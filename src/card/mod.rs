@@ -4,6 +4,7 @@ mod contributors;
 mod fill;
 mod gist;
 mod graph;
+mod hero;
 mod languages;
 mod locale_code;
 mod options;
@@ -35,6 +36,11 @@ pub use gist::{
 pub use graph::{
     Background, GRAPH_LOCALES, GRAPH_THEMES, GraphColors, GraphError, GraphLocale, GraphOptions,
     GraphRange, GraphTheme, LabelMode, graph_dates, render_graph, render_graph_error,
+};
+pub use hero::{
+    DEFAULT_CELLS as HERO_DEFAULT_CELLS, HERO_THEMES, HeroData, HeroOptions, HeroTheme,
+    MAX_CELLS as HERO_MAX_CELLS, MIN_CELLS as HERO_MIN_CELLS, Portrait, PortraitColor,
+    PortraitError, find_hero_theme, render_hero,
 };
 pub use languages::{
     ColorOverrides, LANGUAGE_LOCALES, LANGUAGE_THEMES, LanguageLayout, LanguageTheme,

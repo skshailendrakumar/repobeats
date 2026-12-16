@@ -1,0 +1,62 @@
+# Hero card
+
+[← Back to README](../../README.md) · [All docs](../README.md)
+
+`card: hero` draws the first card of a profile README: your **photo as a mosaic**, your **name as a dot-matrix banner**, your **bio** and your **city**.
+
+The name, the bio, the city and the photo come from your GitHub profile. Nothing needs to be typed twice: change the profile and run the Action again.
+
+## The portrait follows the real image
+
+The photo is cut into a grid of cells (36 x 36 by default), one color per cell. Two things keep it true to the original:
+
+- **Shape.** The background color is read from the border of the photo and cells close to it fade into the card, so what is left is the silhouette of the person, not a bright square.
+- **Shading.** The lightness of each cell is the lightness of the photo there. With `portrait_color=theme` (the default) it is drawn in the tones of the theme, from shadow to highlight, stretched so the face uses the whole range. With `portrait_color=original` each cell keeps the real color of the photo.
+
+## Usage
+
+```yaml
+- uses: spatelpatidar/repobeats@main
+  with:
+    card: hero
+    user: spatelpatidar
+    theme: ember
+    hero_options: portrait_color=original
+    filename: hero.svg
+    output_action: none
+```
+
+A token is optional for a public profile. To use a photo from your repository instead of the profile photo, set `hero_image: assets/me.png`.
+
+Command line:
+
+```bash
+repobeats --card hero --user spatelpatidar --hero-options "theme=ice" --filename hero.svg
+repobeats --card hero --user spatelpatidar --hero-image me.png
+```
+
+Without a token or network, draw it from made-up text and a local photo:
+
+```bash
+cargo run --example hero_preview -- me.png "theme=ember&portrait_color=original" > hero.svg
+```
+
+## Options
+
+| Option | Meaning | Default |
+| --- | --- | --- |
+| `theme` | `ember`, `matrix`, `ice`, `violet`, `mono` | `ember` |
+| `accent` | A hex color that replaces the theme's accent | theme |
+| `name` | The text of the banner. Up to 16 characters, drawn in capitals. | profile name, else the login |
+| `description` | The line under the banner. Up to two lines of 60 characters. | profile bio |
+| `location` | The city | profile location |
+| `portrait_color` | `theme` or `original` | `theme` |
+| `cells` | Cells per side of the portrait, 12 to 64. More cells show more detail. | `36` |
+| `hide_portrait` | Draw the banner only | `false` |
+| `hide_border` | No border | `false` |
+
+`size` scales the card and `animate=false` draws it without the entrance animation. The `--theme` flag is read from the hero themes for this card.
+
+## Privacy
+
+The photo is downloaded with a request that carries no token, so the token never goes to the image host. If the photo cannot be fetched, the card is drawn with an empty portrait and the message is printed to the log.
