@@ -9,7 +9,7 @@
 //! | `hide_border` | Leave the border out | `false` |
 //! | `card_height` | Card height in pixels, 100 to 1000. The card is as tall as its text needs when left out, and a value below that is raised to 10 pixels under it. The footer stays at the bottom | as tall as the text needs |
 //! | `border_radius` | Corner radius. Something that is not a number of 0 or more is left out | 4.5 |
-//! | `locale` | Checked against the 46 languages of github-readme-stats. The card has no translated text, so it changes nothing, as there | `en` |
+//! | `locale` | A language code, see `locale.rs` | `en` |
 //! | `title_color`, `icon_color`, `text_color`, `bg_color`, `border_color` | Replace one color of the theme: hex (3, 4, 6 or 8 digits). `bg_color` can be a gradient `angle,hex,hex`. A value that is not a color is left out | theme |
 //!
 //! Like github-readme-stats, a wrong number or color does not stop the card:
@@ -19,11 +19,8 @@
 //! `animate` and `disable_animations` are read with the other cards' options
 //! (see [`crate::card::CardOptions`]), not here.
 
-use super::theme::GistTheme;
-use crate::{
-    card::pin::{locale_list, parse_locale},
-    params::{ParamError, invalid, parse_bool},
-};
+use super::{locale::parse_gist_locale, theme::GistTheme};
+use crate::params::{ParamError, invalid, parse_bool};
 
 /// The card is this wide, in pixels. github-readme-stats draws it at 400 too.
 pub const GIST_CARD_WIDTH: u32 = 400;
@@ -56,7 +53,7 @@ pub struct GistOptions {
     pub border_radius: f64,
     /// `card_height`, in pixels, or `None` for the height the text needs.
     pub card_height: Option<u32>,
-    /// Checked, not used: the gist card has no translated text.
+    /// An id from `locale.rs`.
     pub locale: &'static str,
     pub colors: GistColors,
 }
@@ -185,9 +182,8 @@ impl GistOptions {
                     }
                 }
                 "locale" => {
-                    options.locale = parse_locale(value).ok_or_else(|| {
-                        invalid("locale", value, &format!("use {}", locale_list()))
-                    })?;
+                    options.locale = parse_gist_locale(value)
+                        .ok_or_else(|| invalid("locale", value, "use a language code"))?;
                 }
                 other => {
                     let colors = &mut options.colors;
@@ -267,7 +263,10 @@ mod tests {
         let error = GistOptions::from_query("locale=xx")
             .unwrap_err()
             .to_string();
-        assert!(error.contains("xx") && error.contains("pt-br"), "{error}");
+        assert!(
+            error.contains("xx") && error.contains("language code"),
+            "{error}"
+        );
     }
 
     #[test]

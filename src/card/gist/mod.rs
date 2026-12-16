@@ -2,6 +2,7 @@
 //! Everything it needs lives in this folder.
 //!
 //! - `theme.rs`: the card's own themes ([`GIST_THEMES`], 75 of them)
+//! - `locale.rs`: the words of the card (`locale=`)
 //! - `options.rs`: the options read from a query ([`GistOptions`])
 //! - `data.rs`: what GitHub says about the gist ([`GistData`])
 //! - `icons.rs`: the icons of the card
@@ -14,11 +15,13 @@
 
 mod data;
 mod icons;
+mod locale;
 mod options;
 mod render;
 mod theme;
 
 pub use data::{GIST_COUNTS_QUERY, GistData, GistLanguage, parse_gist_id};
+pub use locale::{GIST_LOCALES, GistLocale, parse_gist_locale};
 pub use options::{GIST_CARD_WIDTH, GIST_MAX_DESCRIPTION_LINES, GistColors, GistOptions};
 pub use render::render_gist;
 pub use theme::{GIST_THEMES, GistTheme};
