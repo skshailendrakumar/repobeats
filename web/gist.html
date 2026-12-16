@@ -1192,6 +1192,7 @@ select.input { appearance: auto; }
 @media (max-width: 480px) { .toggles { grid-template-columns: 1fr; } }
         </style>
         <!-- @mobile -->
+        <!-- @select -->
     </head>
 
     <body>
@@ -1217,6 +1218,15 @@ select.input { appearance: auto; }
                 <div class="controls" aria-label="Customize">
                     <h2>Customize <span class="est">01</span></h2>
                     <p class="hint">The 75 themes of github-readme-stats. The description takes as many lines as it needs, up to 10. The star count needs a token on the server.</p>
+
+                    <div class="group">
+                        <label class="control">
+                            <span class="control__label">Language</span>
+                            <select class="input" id="locale">
+                                <option value="">English</option>
+                            </select>
+                        </label>
+                    </div>
 
                     <!-- Theme -->
                     <div class="group">
@@ -1444,6 +1454,7 @@ const themeFromServer = (t) => ({
 // The options of the card without gist, theme and animation, as `a=b` parts.
 const optionParams = () => {
     const params = [];
+    if ($('locale').value) params.push(`locale=${$('locale').value}`);
     if (el.showOwner.checked) params.push('show_owner=true');
     if (el.hideBorder.checked) params.push('hide_border=true');
     if (el.radius.value !== '4.5') params.push(`border_radius=${el.radius.value}`);
@@ -1971,7 +1982,22 @@ el.copyButton.addEventListener('click', async () => {
 
 /* ---------- Init ---------- */
 
+// The card's translated languages come from the server, see /locales?card=
+// The first one is the default, so it adds nothing to the card URL.
+const loadLocales = async () => {
+    try {
+        const locales = await (await fetch('/locales?card=gist')).json();
+        $('locale').replaceChildren(
+            ...locales.map((l, i) => new Option(l.name, i === 0 ? '' : l.id)),
+        );
+    } catch {
+        // the dropdown keeps English
+    }
+};
+$('locale').addEventListener('change', onChange);
+
 const init = async () => {
+    await loadLocales();
     try {
         // This card's own themes: every card has its list, see /themes?card=
         const response = await fetch(`/themes?card=${CARD}`);
