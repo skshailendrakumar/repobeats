@@ -50,6 +50,16 @@ pub(super) fn resolve(value: &str, has: impl Fn(&str) -> bool) -> Option<String>
     }
 }
 
+/// `np` and `se` as github-readme-stats reads them (Nepali and Swedish), for
+/// the pin and gist cards.
+pub(super) fn readme_stats_alias(value: &str) -> String {
+    match value.trim().to_lowercase().as_str() {
+        "np" => "ne".to_owned(),
+        "se" => "sv".to_owned(),
+        _ => value.to_owned(),
+    }
+}
+
 /// Right-to-left text is wrapped in a Unicode isolate, so it keeps its order
 /// without moving.
 pub(super) fn isolate(id: &str, text: &str) -> String {

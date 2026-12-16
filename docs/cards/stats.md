@@ -58,7 +58,7 @@ The server also accepts `disable_animations=true`, the name github-readme-stats 
 | `number_format` | `short` (`1.2k`) or `long` (`1234`) | `short` |
 | `number_precision` | Decimals of a short number, 0 to 2. As in github-readme-stats the number then always gets the `k` (`5` is `0.0k` at 1). Also the decimals of the merged percentage. | automatic |
 | `rank_icon` | `default` (the letter), `github` (the logo) or `percentile` (`Top 12.3%`) | `default` |
-| `locale` | Only `en` | `en` |
+| `locale` | A language code, see [Locales](locales.md) | `en` |
 | `title_color`, `ring_color`, `icon_color`, `text_color`, `bg_color`, `border_color` | Colors as hex (3, 4, 6 or 8 digits). `bg_color` also takes a gradient `35,4158d0,c850c0,ffcc70`. The ring follows the title color when `ring_color` is not set. | the theme |
 
 A wrong value is an error with a message (`invalid hide value nope: use stars, commits, ...`), where github-readme-stats ignores it.

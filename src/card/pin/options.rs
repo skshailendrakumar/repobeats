@@ -10,7 +10,7 @@
 //! | `description_lines_count` | Lines of description. Any number is read as 1 to 3, and anything that is not a number as 1 | as many as it needs, up to 3 |
 //! | `card_height` | Card height in pixels, 100 to 1000. The card is as tall as its text needs when left out, and a value below that is raised to 10 pixels under it. The footer stays at the bottom | as tall as the text needs |
 //! | `border_radius` | Corner radius. Something that is not a number of 0 or more is left out | 4.5 |
-//! | `locale` | The language of the Template and Archived badges, one of the 46 of github-readme-stats | `en` |
+//! | `locale` | A language code, see `locale.rs` | `en` |
 //! | `title_color`, `icon_color`, `text_color`, `bg_color`, `border_color` | Replace one color of the theme: hex (3, 4, 6 or 8 digits). `bg_color` can be a gradient `angle,hex,hex`. A value that is not a color is left out | theme |
 //!
 //! Like github-readme-stats, a wrong number or color does not stop the card:
@@ -20,10 +20,7 @@
 //! `animate` and `disable_animations` are read with the other cards' options
 //! (see [`crate::card::CardOptions`]), not here.
 
-use super::{
-    locale::{locale_list, parse_locale},
-    theme::PinTheme,
-};
+use super::{locale::parse_pin_locale, theme::PinTheme};
 use crate::params::{ParamError, invalid, parse_bool};
 
 /// The card is this wide, in pixels. github-readme-stats draws it at 400 too.
@@ -211,9 +208,8 @@ impl PinOptions {
                     }
                 }
                 "locale" => {
-                    options.locale = parse_locale(value).ok_or_else(|| {
-                        invalid("locale", value, &format!("use {}", locale_list()))
-                    })?;
+                    options.locale = parse_pin_locale(value)
+                        .ok_or_else(|| invalid("locale", value, "use a language code"))?;
                 }
                 other => {
                     let colors = &mut options.colors;
@@ -310,7 +306,10 @@ mod tests {
         assert_eq!(parse("locale=PT-BR").locale, "pt-br");
         assert_eq!(parse("locale=de").locale, "de");
         let error = PinOptions::from_query("locale=xx").unwrap_err().to_string();
-        assert!(error.contains("xx") && error.contains("pt-br"), "{error}");
+        assert!(
+            error.contains("xx") && error.contains("language code"),
+            "{error}"
+        );
     }
 
     #[test]

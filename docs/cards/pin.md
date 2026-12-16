@@ -14,7 +14,7 @@
 | Description | The repository description, wrapped to up to 3 lines of 59 characters. `:rocket:` style shortcodes become emoji (all 1,829 names of `emoji-name-map`, as in github-readme-stats). "No description provided" when there is none. |
 | Language | The main language GitHub detects, with its GitHub color. Left out when there is none. |
 | Stars, forks | The counts, shortened as `1.2k`. A count of 0 is left out, as in github-readme-stats. |
-| Badge | `Template` for a template repository, `Archived` for an archived one, in the language of `locale` (46 languages). |
+| Badge | `Template` for a template repository, `Archived` for an archived one, in the language of `locale` (64 languages). |
 
 Only a **public** repository gets a card. A private repository gives the same "not found" error as a missing one, so a card on a public page cannot give away a private repository.
 
@@ -49,7 +49,7 @@ The server also accepts `disable_animations=true`, the name github-readme-stats 
 | `description_lines_count` | Lines of description. A number is kept between 1 and 3 (`9` is 3, `0` is 1) and anything else counts as 1. The card is 10 pixels higher per line. | as many as the description needs, up to 3 |
 | `card_height` | Card height in pixels, 100 to 1000. The card is as tall as its text needs when left out. It can be made up to 10 pixels lower than that, and no lower, so the footer never runs into the description. The footer stays at the bottom edge, so extra height opens up between the description and the footer. A value that is not a number is ignored. | as tall as the text needs |
 | `border_radius` | Corner radius. Anything that is not a number of 0 or more is ignored. | 4.5 |
-| `locale` | Language of the `Template` and `Archived` badges: `en`, `ar`, `de`, `pt-br`, `zh-tw`, ... (the 46 of github-readme-stats, in any case) | `en` |
+| `locale` | A language code, see [Language](#language) | `en` |
 | `title_color`, `icon_color`, `text_color`, `bg_color`, `border_color` | Colors as hex (3, 4, 6 or 8 digits). `bg_color` also takes a gradient `35,4158d0,c850c0,ffcc70`. A value that is not a color is ignored. | the theme |
 
 As in github-readme-stats, a wrong number or color does not stop the card: it is drawn with the default, so an image in a README does not break over a typo. A wrong `theme` or `locale` is an error with a message (`invalid theme value nope: use default, default-repocard, ...`).
@@ -61,3 +61,7 @@ As in github-readme-stats, a wrong number or color does not stop the card: it is
 - The language color comes from a copy of the `languageColors.json` of github-readme-stats, because the REST request does not return GitHub's color. A language that is not in the copy is drawn grey (`#333`).
 - The footer is spaced by the width of what is actually shown. github-readme-stats measures the items before it leaves out a star or fork count of 0, so its spacing can be off when one is missing.
 - `cache_seconds` is not read. The server keeps one fetch per repository for `REPOBEATS_CACHE_SECONDS`, and draws every theme and option from it.
+
+## Language
+
+`locale=` translates the card. Add it to the card URL on the server, or to `pin_options` in the Action. The default is `en`. The server lists the 64 translated codes at `/locales?card=pin`. Codes work as on [Locales](locales.md). Other language codes are drawn in English. It translates the `Template` and `Archived` badges, "No description provided" and the labels read out to screen readers. The repository name, its description and the language name stay as they are. The codes `np`, `se`, `uk-ua` and `pt-pt` of github-readme-stats work, and so do its `az`, `cs`, `sk`, `uz` and `sa` (their badge words only).

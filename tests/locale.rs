@@ -3,10 +3,11 @@
 use chrono::{Duration, NaiveDate};
 use repobeats::{
     card::{
-        ACTIVITY_LOCALES, CONTRIBUTORS_LOCALES, CardOptions, GRAPH_LOCALES, GraphOptions,
-        LANGUAGE_LOCALES, LanguagesOptions, LanguagesSubject, OVERVIEW_LOCALES, STATS_LOCALES,
-        STREAK_LOCALES, StatsOptions, StreakOptions, TROPHY_LOCALES, TrophyOptions,
-        parse_activity_locale, parse_contributors_locale, parse_overview_locale,
+        ACTIVITY_LOCALES, CONTRIBUTORS_LOCALES, CardOptions, GIST_LOCALES, GRAPH_LOCALES,
+        GistOptions, GraphOptions, LANGUAGE_LOCALES, LanguagesOptions, LanguagesSubject,
+        OVERVIEW_LOCALES, PIN_LOCALES, PinOptions, STATS_LOCALES, STREAK_LOCALES, StatsOptions,
+        StreakOptions, TROPHY_LOCALES, TrophyOptions, parse_activity_locale,
+        parse_contributors_locale, parse_gist_locale, parse_overview_locale, parse_pin_locale,
         parse_streak_locale, render_graph, render_languages,
     },
     domain::RepositoryName,
@@ -186,4 +187,25 @@ fn stats_and_trophy_list_every_language() {
     assert_eq!(TrophyOptions::from_query("locale=af").unwrap().locale, "en");
     assert!(StatsOptions::from_query("locale=xx").is_err());
     assert!(TrophyOptions::from_query("locale=xx").is_err());
+}
+
+#[test]
+fn pin_and_gist_list_every_language() {
+    let pin: Vec<_> = PIN_LOCALES.iter().map(|l| l.id).collect();
+    let gist: Vec<_> = GIST_LOCALES.iter().map(|l| l.id).collect();
+    assert_eq!(pin, IDS);
+    assert_eq!(gist, IDS);
+    // The codes of github-readme-stats still work.
+    for (old, new) in [("np", "ne"), ("se", "sv"), ("uk-ua", "uk"), ("pt-pt", "pt")] {
+        assert_eq!(parse_pin_locale(old), Some(new), "{old}");
+        assert_eq!(parse_gist_locale(old), Some(new), "{old}");
+    }
+    assert_eq!(parse_pin_locale("cs"), Some("cs"));
+    assert_eq!(parse_gist_locale("cs"), Some("en"));
+    assert_eq!(parse_pin_locale("xx"), None);
+    assert_eq!(
+        PinOptions::from_query("locale=PT-BR").unwrap().locale,
+        "pt-br"
+    );
+    assert!(GistOptions::from_query("locale=xx").is_err());
 }

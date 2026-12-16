@@ -11,6 +11,7 @@ use std::fmt::Write as _;
 use super::{
     data::GistData,
     icons,
+    locale::GistLocale,
     options::{GIST_CARD_WIDTH, GIST_MAX_DESCRIPTION_LINES, GistOptions},
     theme::GistTheme,
 };
@@ -260,11 +261,9 @@ pub fn render_gist(data: &GistData, card: CardOptions, options: &GistOptions) ->
         header.clone()
     };
 
-    let description = parse_emojis(
-        data.description
-            .as_deref()
-            .unwrap_or("No description provided"),
-    );
+    let locale = GistLocale::of(options.locale);
+    let fallback = locale.text(locale.no_description);
+    let description = parse_emojis(data.description.as_deref().unwrap_or(&fallback));
     let lines = wrap_description(&description, GIST_MAX_DESCRIPTION_LINES as usize);
     let line_count = lines.len() as u32;
     let tspans: String = lines
@@ -293,15 +292,16 @@ pub fn render_gist(data: &GistData, card: CardOptions, options: &GistOptions) ->
     );
 
     let mut spoken = format!(
-        "{}. Language: {}.",
+        "{}. {}: {}.",
         esc(&description),
+        esc(locale.language),
         esc(&data.language.name)
     );
     if let Some(stars) = data.stars {
-        let _ = write!(spoken, " Stars: {stars}.");
+        let _ = write!(spoken, " {}: {stars}.", esc(locale.stars));
     }
     if let Some(forks) = data.forks {
-        let _ = write!(spoken, " Forks: {forks}.");
+        let _ = write!(spoken, " {}: {forks}.", esc(locale.forks));
     }
 
     let animations = if card.animate {
@@ -353,7 +353,11 @@ pub fn render_gist(data: &GistData, card: CardOptions, options: &GistOptions) ->
         height - 75,
         flex_row(&footer, 25.0),
     );
-    svg
+    if locale.is_english() {
+        svg
+    } else {
+        svg.replacen("<svg ", &format!("<svg xml:lang=\"{}\" ", locale.tag), 1)
+    }
 }
 
 #[cfg(test)]

@@ -1,121 +1,821 @@
-//! The words on the pin card's badge, in the languages of github-readme-stats.
-//!
-//! A template repository gets a `Template` badge and an archived one an
-//! `Archived` badge. `locale=` picks the language of that word, from the
-//! 46 that the original has (`repoCardLocales` in its `translations.js`, MIT, see
-//! `THIRD_PARTY_NOTICES.md`).
+//! The words of the pin card (`locale=`). Names, numbers and descriptions
+//! are drawn as they are. To add a language, add one entry to [`PIN_LOCALES`].
 
-/// `(locale, template, archived)`. Locales are lowercase, as in the original
-/// (`pt-br`, `zh-tw`, `uk-ua`).
-const LOCALES: &[(&str, &str, &str)] = &[
-    ("en", "Template", "Archived"),
-    ("ar", "قالب", "مُؤرشف"),
-    ("az", "Şablon", "Arxiv"),
-    ("bg", "Шаблон", "Архивирани"),
-    ("bn", "টেমপ্লেট", "আর্কাইভড"),
-    ("ca", "Plantilla", "Arxivats"),
-    ("cn", "模板", "已归档"),
-    ("zh-tw", "模板", "已封存"),
-    ("cs", "Šablona", "Archivováno"),
-    ("de", "Vorlage", "Archiviert"),
-    ("sw", "Kigezo", "Hifadhiwa kwenye kumbukumbu"),
-    ("ur", "سانچہ", "محفوظ شدہ"),
-    ("es", "Plantilla", "Archivados"),
-    ("fa", "الگو", "بایگانی‌شده"),
-    ("fi", "Malli", "Arkistoitu"),
-    ("fr", "Modèle", "Archivé"),
-    ("hi", "खाका", "संग्रहीत"),
-    ("sa", "प्रारूपम्", "संगृहीतम्"),
-    ("hu", "Sablon", "Archivált"),
-    ("it", "Template", "Archiviata"),
-    ("ja", "テンプレート", "アーカイブ済み"),
-    ("kr", "템플릿", "보관됨"),
-    ("nl", "Sjabloon", "Gearchiveerd"),
-    ("pt-pt", "Modelo", "Arquivados"),
-    ("pt-br", "Modelo", "Arquivados"),
-    ("np", "टेम्पलेट", "अभिलेख राखियो"),
-    ("el", "Πρότυπο", "Αρχειοθετημένα"),
-    ("ro", "Șablon", "Arhivat"),
-    ("ru", "Шаблон", "Архивирован"),
-    ("uk-ua", "Шаблон", "Архивований"),
-    ("id", "Pola", "Arsip"),
-    ("ml", "ടെംപ്ലേറ്റ്", "ശേഖരിച്ചത്"),
-    ("my", "ပုံစံ", "သိုလှောင်ပြီး"),
-    ("ta", "டெம்ப்ளேட்", "காப்பகப்படுத்தப்பட்டது"),
-    ("sk", "Šablóna", "Archivované"),
-    ("tr", "Şablon", "Arşiv"),
-    ("pl", "Szablony", "Zarchiwizowano"),
-    ("uz", "Shablon", "Arxivlangan"),
-    ("vi", "Mẫu", "Đã Lưu Trữ"),
-    ("se", "Mall", "Arkiverade"),
-    ("he", "תבנית", "גנוז"),
-    ("fil", "Suleras", "Naka-arkibo"),
-    ("th", "เทมเพลต", "เก็บถาวร"),
-    ("sr", "Шаблон", "Архивирано"),
-    ("sr-latn", "Šablon", "Arhivirano"),
-    ("no", "Mal", "Arkivert"),
+use crate::card::locale_code::{isolate, readme_stats_alias, resolve};
+
+/// One language of the card.
+#[derive(Debug, Eq, PartialEq)]
+pub struct PinLocale {
+    pub id: &'static str,
+    /// The language's own name, shown in the dropdown of the web page.
+    pub name: &'static str,
+    /// The language tag written on the SVG.
+    pub(super) tag: &'static str,
+    pub(super) template: &'static str,
+    pub(super) archived: &'static str,
+    pub(super) no_description: &'static str,
+    pub(super) language: &'static str,
+    pub(super) stars: &'static str,
+    pub(super) forks: &'static str,
+}
+
+/// Every translation, in the order of the dropdown. The first is the default.
+pub const PIN_LOCALES: &[PinLocale] = &[
+    PinLocale {
+        id: "en",
+        name: "English",
+        tag: "en",
+        template: "Template",
+        archived: "Archived",
+        no_description: "No description provided",
+        language: "Language",
+        stars: "Stars",
+        forks: "Forks",
+    },
+    PinLocale {
+        id: "hi",
+        name: "हिन्दी",
+        tag: "hi",
+        template: "खाका",
+        archived: "संग्रहीत",
+        no_description: "कोई विवरण नहीं दिया गया",
+        language: "मुख्य भाषा",
+        stars: "स्टार",
+        forks: "फ़ोर्क",
+    },
+    PinLocale {
+        id: "es",
+        name: "Español",
+        tag: "es",
+        template: "Plantilla",
+        archived: "Archivados",
+        no_description: "Sin descripción",
+        language: "Lenguaje principal",
+        stars: "Estrellas",
+        forks: "Forks",
+    },
+    PinLocale {
+        id: "fr",
+        name: "Français",
+        tag: "fr",
+        template: "Modèle",
+        archived: "Archivé",
+        no_description: "Aucune description fournie",
+        language: "Langage principal",
+        stars: "Étoiles",
+        forks: "Forks",
+    },
+    PinLocale {
+        id: "de",
+        name: "Deutsch",
+        tag: "de",
+        template: "Vorlage",
+        archived: "Archiviert",
+        no_description: "Keine Beschreibung vorhanden",
+        language: "Hauptsprache",
+        stars: "Sterne",
+        forks: "Forks",
+    },
+    PinLocale {
+        id: "pt-br",
+        name: "Português (Brasil)",
+        tag: "pt-BR",
+        template: "Modelo",
+        archived: "Arquivados",
+        no_description: "Nenhuma descrição fornecida",
+        language: "Linguagem principal",
+        stars: "Estrelas",
+        forks: "Forks",
+    },
+    PinLocale {
+        id: "it",
+        name: "Italiano",
+        tag: "it",
+        template: "Template",
+        archived: "Archiviata",
+        no_description: "Nessuna descrizione fornita",
+        language: "Linguaggio principale",
+        stars: "Stelle",
+        forks: "Fork",
+    },
+    PinLocale {
+        id: "ru",
+        name: "Русский",
+        tag: "ru",
+        template: "Шаблон",
+        archived: "Архивирован",
+        no_description: "Описание отсутствует",
+        language: "Основной язык",
+        stars: "Звёзды",
+        forks: "Форки",
+    },
+    PinLocale {
+        id: "ja",
+        name: "日本語",
+        tag: "ja",
+        template: "テンプレート",
+        archived: "アーカイブ済み",
+        no_description: "説明はありません",
+        language: "主な言語",
+        stars: "スター",
+        forks: "フォーク",
+    },
+    PinLocale {
+        id: "kr",
+        name: "한국어",
+        tag: "ko",
+        template: "템플릿",
+        archived: "보관됨",
+        no_description: "설명이 없습니다",
+        language: "주 언어",
+        stars: "스타",
+        forks: "포크",
+    },
+    PinLocale {
+        id: "cn",
+        name: "简体中文",
+        tag: "zh-CN",
+        template: "模板",
+        archived: "已归档",
+        no_description: "未提供描述",
+        language: "主要语言",
+        stars: "星标",
+        forks: "复刻",
+    },
+    PinLocale {
+        id: "zh-tw",
+        name: "繁體中文",
+        tag: "zh-TW",
+        template: "模板",
+        archived: "已封存",
+        no_description: "未提供描述",
+        language: "主要語言",
+        stars: "星號",
+        forks: "分支",
+    },
+    PinLocale {
+        id: "ar",
+        name: "العربية",
+        tag: "ar",
+        template: "قالب",
+        archived: "مُؤرشف",
+        no_description: "لا يوجد وصف",
+        language: "اللغة الرئيسية",
+        stars: "النجوم",
+        forks: "التفرعات",
+    },
+    PinLocale {
+        id: "nl",
+        name: "Nederlands",
+        tag: "nl",
+        template: "Sjabloon",
+        archived: "Gearchiveerd",
+        no_description: "Geen beschrijving opgegeven",
+        language: "Hoofdtaal",
+        stars: "Sterren",
+        forks: "Forks",
+    },
+    PinLocale {
+        id: "sv",
+        name: "Svenska",
+        tag: "sv",
+        template: "Mall",
+        archived: "Arkiverade",
+        no_description: "Ingen beskrivning angiven",
+        language: "Huvudspråk",
+        stars: "Stjärnor",
+        forks: "Forkar",
+    },
+    PinLocale {
+        id: "no",
+        name: "Norsk",
+        tag: "nb",
+        template: "Mal",
+        archived: "Arkivert",
+        no_description: "Ingen beskrivelse oppgitt",
+        language: "Hovedspråk",
+        stars: "Stjerner",
+        forks: "Forker",
+    },
+    PinLocale {
+        id: "da",
+        name: "Dansk",
+        tag: "da",
+        template: "Skabelon",
+        archived: "Arkiveret",
+        no_description: "Ingen beskrivelse angivet",
+        language: "Hovedsprog",
+        stars: "Stjerner",
+        forks: "Forks",
+    },
+    PinLocale {
+        id: "fi",
+        name: "Suomi",
+        tag: "fi",
+        template: "Malli",
+        archived: "Arkistoitu",
+        no_description: "Kuvausta ei annettu",
+        language: "Pääkieli",
+        stars: "Tähdet",
+        forks: "Haarat",
+    },
+    PinLocale {
+        id: "pl",
+        name: "Polski",
+        tag: "pl",
+        template: "Szablony",
+        archived: "Zarchiwizowano",
+        no_description: "Brak opisu",
+        language: "Główny język",
+        stars: "Gwiazdki",
+        forks: "Forki",
+    },
+    PinLocale {
+        id: "ro",
+        name: "Română",
+        tag: "ro",
+        template: "Șablon",
+        archived: "Arhivat",
+        no_description: "Nicio descriere furnizată",
+        language: "Limbaj principal",
+        stars: "Stele",
+        forks: "Fork-uri",
+    },
+    PinLocale {
+        id: "el",
+        name: "Ελληνικά",
+        tag: "el",
+        template: "Πρότυπο",
+        archived: "Αρχειοθετημένα",
+        no_description: "Δεν παρέχεται περιγραφή",
+        language: "Κύρια γλώσσα",
+        stars: "Αστέρια",
+        forks: "Forks",
+    },
+    PinLocale {
+        id: "tr",
+        name: "Türkçe",
+        tag: "tr",
+        template: "Şablon",
+        archived: "Arşiv",
+        no_description: "Açıklama sağlanmadı",
+        language: "Ana dil",
+        stars: "Yıldızlar",
+        forks: "Çatallar",
+    },
+    PinLocale {
+        id: "uk",
+        name: "Українська",
+        tag: "uk",
+        template: "Шаблон",
+        archived: "Архивований",
+        no_description: "Опис відсутній",
+        language: "Основна мова",
+        stars: "Зірки",
+        forks: "Форки",
+    },
+    PinLocale {
+        id: "vi",
+        name: "Tiếng Việt",
+        tag: "vi",
+        template: "Mẫu",
+        archived: "Đã Lưu Trữ",
+        no_description: "Không có mô tả",
+        language: "Ngôn ngữ chính",
+        stars: "Sao",
+        forks: "Fork",
+    },
+    PinLocale {
+        id: "th",
+        name: "ไทย",
+        tag: "th",
+        template: "เทมเพลต",
+        archived: "เก็บถาวร",
+        no_description: "ไม่มีคำอธิบาย",
+        language: "ภาษาหลัก",
+        stars: "ดาว",
+        forks: "ฟอร์ก",
+    },
+    PinLocale {
+        id: "he",
+        name: "עברית",
+        tag: "he",
+        template: "תבנית",
+        archived: "גנוז",
+        no_description: "לא סופק תיאור",
+        language: "שפה עיקרית",
+        stars: "כוכבים",
+        forks: "מזלגות",
+    },
+    PinLocale {
+        id: "fa",
+        name: "فارسی",
+        tag: "fa",
+        template: "الگو",
+        archived: "بایگانی‌شده",
+        no_description: "توضیحی ارائه نشده است",
+        language: "زبان اصلی",
+        stars: "ستاره‌ها",
+        forks: "فورک‌ها",
+    },
+    PinLocale {
+        id: "hu",
+        name: "Magyar",
+        tag: "hu",
+        template: "Sablon",
+        archived: "Archivált",
+        no_description: "Nincs megadott leírás",
+        language: "Fő nyelv",
+        stars: "Csillagok",
+        forks: "Forkok",
+    },
+    PinLocale {
+        id: "ca",
+        name: "Català",
+        tag: "ca",
+        template: "Plantilla",
+        archived: "Arxivats",
+        no_description: "No s'ha proporcionat cap descripció",
+        language: "Llenguatge principal",
+        stars: "Estrelles",
+        forks: "Forks",
+    },
+    PinLocale {
+        id: "bg",
+        name: "Български",
+        tag: "bg",
+        template: "Шаблон",
+        archived: "Архивирани",
+        no_description: "Няма предоставено описание",
+        language: "Основен език",
+        stars: "Звезди",
+        forks: "Разклонения",
+    },
+    PinLocale {
+        id: "et",
+        name: "Eesti",
+        tag: "et",
+        template: "Mall",
+        archived: "Arhiveeritud",
+        no_description: "Kirjeldus puudub",
+        language: "Põhikeel",
+        stars: "Tärnid",
+        forks: "Harud",
+    },
+    PinLocale {
+        id: "sw",
+        name: "Kiswahili",
+        tag: "sw",
+        template: "Kigezo",
+        archived: "Hifadhiwa kwenye kumbukumbu",
+        no_description: "Hakuna maelezo yaliyotolewa",
+        language: "Lugha kuu",
+        stars: "Nyota",
+        forks: "Forks",
+    },
+    PinLocale {
+        id: "sr",
+        name: "Српски",
+        tag: "sr",
+        template: "Шаблон",
+        archived: "Архивирано",
+        no_description: "Опис није наведен",
+        language: "Главни језик",
+        stars: "Звездице",
+        forks: "Форкови",
+    },
+    PinLocale {
+        id: "sr-latn",
+        name: "Srpski",
+        tag: "sr-Latn",
+        template: "Šablon",
+        archived: "Arhivirano",
+        no_description: "Opis nije naveden",
+        language: "Glavni jezik",
+        stars: "Zvezdice",
+        forks: "Forkovi",
+    },
+    PinLocale {
+        id: "id",
+        name: "Bahasa Indonesia",
+        tag: "id",
+        template: "Pola",
+        archived: "Arsip",
+        no_description: "Tidak ada deskripsi",
+        language: "Bahasa utama",
+        stars: "Bintang",
+        forks: "Fork",
+    },
+    PinLocale {
+        id: "ms",
+        name: "Bahasa Melayu",
+        tag: "ms",
+        template: "Templat",
+        archived: "Diarkibkan",
+        no_description: "Tiada penerangan diberikan",
+        language: "Bahasa utama",
+        stars: "Bintang",
+        forks: "Fork",
+    },
+    PinLocale {
+        id: "fil",
+        name: "Filipino",
+        tag: "fil",
+        template: "Suleras",
+        archived: "Naka-arkibo",
+        no_description: "Walang ibinigay na paglalarawan",
+        language: "Pangunahing wika",
+        stars: "Mga bituin",
+        forks: "Mga fork",
+    },
+    PinLocale {
+        id: "pt",
+        name: "Português",
+        tag: "pt-PT",
+        template: "Modelo",
+        archived: "Arquivados",
+        no_description: "Nenhuma descrição fornecida",
+        language: "Linguagem principal",
+        stars: "Estrelas",
+        forks: "Forks",
+    },
+    PinLocale {
+        id: "bn",
+        name: "বাংলা",
+        tag: "bn",
+        template: "টেমপ্লেট",
+        archived: "আর্কাইভড",
+        no_description: "কোনো বিবরণ দেওয়া হয়নি",
+        language: "প্রধান ভাষা",
+        stars: "স্টার",
+        forks: "ফর্ক",
+    },
+    PinLocale {
+        id: "gu",
+        name: "ગુજરાતી",
+        tag: "gu",
+        template: "ટેમ્પલેટ",
+        archived: "આર્કાઇવ કરેલ",
+        no_description: "કોઈ વર્ણન આપવામાં આવ્યું નથી",
+        language: "મુખ્ય ભાષા",
+        stars: "સ્ટાર",
+        forks: "ફોર્ક",
+    },
+    PinLocale {
+        id: "mr",
+        name: "मराठी",
+        tag: "mr",
+        template: "साचा",
+        archived: "संग्रहित",
+        no_description: "कोणतेही वर्णन दिलेले नाही",
+        language: "मुख्य भाषा",
+        stars: "स्टार",
+        forks: "फोर्क",
+    },
+    PinLocale {
+        id: "pa",
+        name: "ਪੰਜਾਬੀ",
+        tag: "pa",
+        template: "ਟੈਮਪਲੇਟ",
+        archived: "ਆਰਕਾਈਵ ਕੀਤਾ",
+        no_description: "ਕੋਈ ਵੇਰਵਾ ਨਹੀਂ ਦਿੱਤਾ ਗਿਆ",
+        language: "ਮੁੱਖ ਭਾਸ਼ਾ",
+        stars: "ਸਟਾਰ",
+        forks: "ਫੋਰਕ",
+    },
+    PinLocale {
+        id: "ta",
+        name: "தமிழ்",
+        tag: "ta",
+        template: "டெம்ப்ளேட்",
+        archived: "காப்பகப்படுத்தப்பட்டது",
+        no_description: "விளக்கம் எதுவும் வழங்கப்படவில்லை",
+        language: "முதன்மை மொழி",
+        stars: "நட்சத்திரங்கள்",
+        forks: "ஃபோர்க்குகள்",
+    },
+    PinLocale {
+        id: "te",
+        name: "తెలుగు",
+        tag: "te",
+        template: "టెంప్లేట్",
+        archived: "ఆర్కైవ్ చేయబడింది",
+        no_description: "వివరణ ఇవ్వబడలేదు",
+        language: "ప్రధాన భాష",
+        stars: "స్టార్‌లు",
+        forks: "ఫోర్క్‌లు",
+    },
+    PinLocale {
+        id: "kn",
+        name: "ಕನ್ನಡ",
+        tag: "kn",
+        template: "ಟೆಂಪ್ಲೇಟ್",
+        archived: "ಆರ್ಕೈವ್ ಮಾಡಲಾಗಿದೆ",
+        no_description: "ಯಾವುದೇ ವಿವರಣೆ ನೀಡಿಲ್ಲ",
+        language: "ಮುಖ್ಯ ಭಾಷೆ",
+        stars: "ಸ್ಟಾರ್‌ಗಳು",
+        forks: "ಫೋರ್ಕ್‌ಗಳು",
+    },
+    PinLocale {
+        id: "ml",
+        name: "മലയാളം",
+        tag: "ml",
+        template: "ടെംപ്ലേറ്റ്",
+        archived: "ശേഖരിച്ചത്",
+        no_description: "വിവരണം നൽകിയിട്ടില്ല",
+        language: "പ്രധാന ഭാഷ",
+        stars: "സ്റ്റാറുകൾ",
+        forks: "ഫോർക്കുകൾ",
+    },
+    PinLocale {
+        id: "ne",
+        name: "नेपाली",
+        tag: "ne",
+        template: "टेम्पलेट",
+        archived: "अभिलेख राखियो",
+        no_description: "कुनै विवरण दिइएको छैन",
+        language: "मुख्य भाषा",
+        stars: "स्टार",
+        forks: "फोर्क",
+    },
+    PinLocale {
+        id: "ur",
+        name: "اردو",
+        tag: "ur",
+        template: "سانچہ",
+        archived: "محفوظ شدہ",
+        no_description: "کوئی تفصیل فراہم نہیں کی گئی",
+        language: "مرکزی زبان",
+        stars: "ستارے",
+        forks: "فورکس",
+    },
+    PinLocale {
+        id: "am",
+        name: "አማርኛ",
+        tag: "am",
+        template: "አብነት",
+        archived: "በማህደር የተቀመጠ",
+        no_description: "መግለጫ አልተሰጠም",
+        language: "ዋና ቋንቋ",
+        stars: "ኮከቦች",
+        forks: "ፎርኮች",
+    },
+    PinLocale {
+        id: "as",
+        name: "অসমীয়া",
+        tag: "as",
+        template: "টেমপ্লেট",
+        archived: "আৰ্কাইভ কৰা",
+        no_description: "কোনো বিৱৰণ দিয়া হোৱা নাই",
+        language: "মুখ্য ভাষা",
+        stars: "ষ্টাৰ",
+        forks: "ফৰ্ক",
+    },
+    PinLocale {
+        id: "bho",
+        name: "भोजपुरी",
+        tag: "bho",
+        template: "टेम्पलेट",
+        archived: "अभिलेखित",
+        no_description: "कवनो विवरण नइखे दिहल गइल",
+        language: "मुख्य भाषा",
+        stars: "स्टार",
+        forks: "फोर्क",
+    },
+    PinLocale {
+        id: "ceb",
+        name: "Cebuano",
+        tag: "ceb",
+        template: "Template",
+        archived: "Giarkibo",
+        no_description: "Walay gihatag nga deskripsyon",
+        language: "Pangunang pinulongan",
+        stars: "Mga bituon",
+        forks: "Mga fork",
+    },
+    PinLocale {
+        id: "jv",
+        name: "Basa Jawa",
+        tag: "jv",
+        template: "Cithakan",
+        archived: "Diarsipake",
+        no_description: "Ora ana katrangan",
+        language: "Basa utama",
+        stars: "Lintang",
+        forks: "Fork",
+    },
+    PinLocale {
+        id: "kk",
+        name: "Қазақ тілі",
+        tag: "kk",
+        template: "Үлгі",
+        archived: "Мұрағатталған",
+        no_description: "Сипаттама берілмеген",
+        language: "Негізгі тіл",
+        stars: "Жұлдыздар",
+        forks: "Форктар",
+    },
+    PinLocale {
+        id: "mai",
+        name: "मैथिली",
+        tag: "mai",
+        template: "टेम्पलेट",
+        archived: "अभिलेखित",
+        no_description: "कोनो विवरण नहि देल गेल",
+        language: "मुख्य भाषा",
+        stars: "स्टार",
+        forks: "फोर्क",
+    },
+    PinLocale {
+        id: "my",
+        name: "မြန်မာ",
+        tag: "my",
+        template: "ပုံစံ",
+        archived: "သိုလှောင်ပြီး",
+        no_description: "ဖော်ပြချက် မပေးထားပါ",
+        language: "အဓိက ဘာသာစကား",
+        stars: "ကြယ်များ",
+        forks: "Fork များ",
+    },
+    PinLocale {
+        id: "ps",
+        name: "پښتو",
+        tag: "ps",
+        template: "کينډۍ",
+        archived: "ارشيف شوی",
+        no_description: "هېڅ توضیح نه دی ورکړل شوی",
+        language: "اصلي ژبه",
+        stars: "ستوري",
+        forks: "فورکونه",
+    },
+    PinLocale {
+        id: "sd",
+        name: "سنڌي",
+        tag: "sd",
+        template: "سانچو",
+        archived: "محفوظ ٿيل",
+        no_description: "ڪا وضاحت ڏنل ناهي",
+        language: "مکيه ٻولي",
+        stars: "ستارا",
+        forks: "فورڪ",
+    },
+    PinLocale {
+        id: "su",
+        name: "Basa Sunda",
+        tag: "su",
+        template: "Citakan",
+        archived: "Diarsipkeun",
+        no_description: "Teu aya katerangan",
+        language: "Basa utama",
+        stars: "Béntang",
+        forks: "Fork",
+    },
+    PinLocale {
+        id: "yo",
+        name: "Èdè Yorùbá",
+        tag: "yo",
+        template: "Àwòṣe",
+        archived: "Tí a fi pamọ́",
+        no_description: "Kò sí àpèjúwe tí a pèsè",
+        language: "Èdè àkọ́kọ́",
+        stars: "Àwọn ìràwọ̀",
+        forks: "Àwọn fork",
+    },
+    PinLocale {
+        id: "mi",
+        name: "Māori",
+        tag: "mi",
+        template: "Tauira",
+        archived: "Kua rokiroki",
+        no_description: "Kāore he whakaahuatanga",
+        language: "Reo matua",
+        stars: "Ngā whetū",
+        forks: "Ngā fork",
+    },
+    PinLocale {
+        id: "ht",
+        name: "Kreyòl ayisyen",
+        tag: "ht",
+        template: "Modèl",
+        archived: "Achive",
+        no_description: "Pa gen deskripsyon",
+        language: "Lang prensipal",
+        stars: "Zetwal",
+        forks: "Fork",
+    },
+    PinLocale {
+        id: "hy",
+        name: "Հայերեն",
+        tag: "hy",
+        template: "Կաղապար",
+        archived: "Արխիվացված",
+        no_description: "Նկարագրություն չկա",
+        language: "Հիմնական լեզու",
+        stars: "Աստղեր",
+        forks: "Ֆորկեր",
+    },
+    PinLocale {
+        id: "rw",
+        name: "Ikinyarwanda",
+        tag: "rw",
+        template: "Inyandikorugero",
+        archived: "Byabitswe",
+        no_description: "Nta ncamake yatanzwe",
+        language: "Ururimi nyamukuru",
+        stars: "Inyenyeri",
+        forks: "Fork",
+    },
 ];
 
-/// The badge words of `locale` (any case), or `None` when the original has no
-/// such locale.
-fn find(locale: &str) -> Option<&'static (&'static str, &'static str, &'static str)> {
-    let wanted = locale.trim().to_lowercase();
-    LOCALES.iter().find(|(name, ..)| *name == wanted)
+/// Languages the card still understands but the dropdown does not list: the
+/// ones github-readme-stats had that are not in the list above. Their badge
+/// words are kept, the rest is English.
+pub const PIN_EXTRA_LOCALES: &[PinLocale] = &[
+    PinLocale {
+        id: "az",
+        name: "Azərbaycan",
+        tag: "az",
+        template: "Şablon",
+        archived: "Arxiv",
+        no_description: "No description provided",
+        language: "Language",
+        stars: "Stars",
+        forks: "Forks",
+    },
+    PinLocale {
+        id: "cs",
+        name: "Čeština",
+        tag: "cs",
+        template: "Šablona",
+        archived: "Archivováno",
+        no_description: "No description provided",
+        language: "Language",
+        stars: "Stars",
+        forks: "Forks",
+    },
+    PinLocale {
+        id: "sk",
+        name: "Slovenčina",
+        tag: "sk",
+        template: "Šablóna",
+        archived: "Archivované",
+        no_description: "No description provided",
+        language: "Language",
+        stars: "Stars",
+        forks: "Forks",
+    },
+    PinLocale {
+        id: "uz",
+        name: "Oʻzbekcha",
+        tag: "uz",
+        template: "Shablon",
+        archived: "Arxivlangan",
+        no_description: "No description provided",
+        language: "Language",
+        stars: "Stars",
+        forks: "Forks",
+    },
+    PinLocale {
+        id: "sa",
+        name: "संस्कृतम्",
+        tag: "sa",
+        template: "प्रारूपम्",
+        archived: "संगृहीतम्",
+        no_description: "No description provided",
+        language: "Language",
+        stars: "Stars",
+        forks: "Forks",
+    },
+];
+
+/// The id to draw for a `locale=` value: a language with no translation gets
+/// `en`. `None` when the value is not a language code. `np` and `se` are read
+/// as github-readme-stats reads them (Nepali and Swedish).
+pub fn parse_pin_locale(value: &str) -> Option<&'static str> {
+    let id = resolve(&readme_stats_alias(value), |id| {
+        PIN_LOCALES
+            .iter()
+            .chain(PIN_EXTRA_LOCALES.iter())
+            .any(|locale| locale.id == id)
+    })?;
+    Some(PinLocale::of(&id).id)
 }
 
-/// The id of `locale` as the card keeps it (lowercase), or `None` when it is
-/// not one of the locales.
-pub fn parse_locale(locale: &str) -> Option<&'static str> {
-    find(locale).map(|(name, ..)| *name)
-}
-
-/// All the locale ids, for error messages.
-pub fn locale_list() -> String {
-    LOCALES
-        .iter()
-        .map(|(name, ..)| *name)
-        .collect::<Vec<_>>()
-        .join(", ")
-}
-
-/// The word of the `Template` badge in `locale`.
-pub fn template_label(locale: &str) -> &'static str {
-    find(locale).map_or("Template", |(_, template, _)| template)
-}
-
-/// The word of the `Archived` badge in `locale`.
-pub fn archived_label(locale: &str) -> &'static str {
-    find(locale).map_or("Archived", |(_, _, archived)| archived)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_original_has_these_locales() {
-        assert_eq!(LOCALES.len(), 46);
-        assert!(LOCALES.windows(2).all(|pair| pair[0].0 != pair[1].0));
-        assert!(
-            LOCALES
-                .iter()
-                .all(|(name, ..)| *name == name.to_lowercase())
-        );
+impl PinLocale {
+    pub(super) fn of(id: &str) -> &'static Self {
+        PIN_LOCALES
+            .iter()
+            .chain(PIN_EXTRA_LOCALES.iter())
+            .find(|locale| locale.id == id)
+            .unwrap_or(&PIN_LOCALES[0])
     }
 
-    #[test]
-    fn a_locale_is_found_in_any_case() {
-        assert_eq!(parse_locale("PT-BR"), Some("pt-br"));
-        assert_eq!(parse_locale(" en "), Some("en"));
-        assert_eq!(parse_locale("xx"), None);
+    pub(super) fn is_english(&self) -> bool {
+        self.id == "en"
     }
 
-    #[test]
-    fn badges_are_translated() {
-        assert_eq!(template_label("en"), "Template");
-        assert_eq!(archived_label("en"), "Archived");
-        assert_eq!(template_label("de"), "Vorlage");
-        assert_eq!(template_label("ja"), "テンプレート");
-        assert_eq!(archived_label("nope"), "Archived");
+    /// `text` in the reading order of the language.
+    pub(super) fn text(&self, text: &str) -> String {
+        isolate(self.id, text)
     }
 }
