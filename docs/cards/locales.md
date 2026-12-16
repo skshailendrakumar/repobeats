@@ -2,7 +2,7 @@
 
 [← Back to README](../../README.md) · [All docs](../README.md)
 
-`locale=` sets the language of the [graph](graph.md), [languages](languages.md), [activity](activity.md), [overview](overview.md), [contributors](contributors.md) and [streak](streak.md) cards. All six support the same 64 languages. The default is `en`.
+`locale=` sets the language of the [graph](graph.md), [languages](languages.md), [activity](activity.md), [overview](overview.md), [contributors](contributors.md), [streak](streak.md), [stats](stats.md), [trophy](trophy.md), [pin](pin.md) and [gist](gist.md) cards. All ten support the same 64 languages. The default is `en`.
 
 ## Usage
 
@@ -37,6 +37,10 @@ For the languages card, use `card: languages` and `languages_options: locale=de`
 | Overview | Tile labels, "none" | Repository name, description, language, license |
 | Contributors | Title, summary line, "no activity" line | Contributor names, numbers |
 | Streak | Labels, dates, excluded days note | User name |
+| Stats | Title, row labels | User name, numbers |
+| Trophy | Trophy names, a level word per rank | Scores, rank letters |
+| Pin | Template and Archived badges, "no description", screen reader labels | Repository name, description, language name |
+| Gist | "No description", screen reader labels | Gist name, description, language name |
 
 Translated cards use the digits 0 to 9.
 
@@ -122,7 +126,7 @@ Translated cards use the digits 0 to 9.
 
 ## API
 
-`GET /locales?card=graph`, `languages`, `activity`, `overview`, `contributors` or `streak` returns the list the web pages use for their Language dropdown. Without `card`, it returns the graph list.
+`GET /locales?card=graph`, `languages`, `activity`, `overview`, `contributors`, `streak`, `stats`, `trophy`, `pin` or `gist` returns the list the web pages use for their Language dropdown. Without `card`, it returns the graph list.
 
 ```json
 [
@@ -141,7 +145,11 @@ Each card keeps its own words:
 - `src/card/overview/locale.rs`
 - `src/card/contributors/locale.rs`
 - `src/card/streak/locale.rs`
+- `src/card/stats/locale.rs`
+- `src/card/trophy/locale.rs`
+- `src/card/pin/locale.rs`
+- `src/card/gist/locale.rs`
 
-Add or edit one entry in all six files, then add the code to `IDS` in `tests/locale.rs` and to the table above. The web dropdowns and `/locales` pick it up without other changes.
+Add or edit one entry in all ten files, then add the code to `IDS` in `tests/locale.rs` and to the table above. The web dropdowns and `/locales` pick it up without other changes.
 
 Translations need checks by native speakers, especially `am`, `as`, `bho`, `ceb`, `jv`, `kk`, `mai`, `my`, `ps`, `sd`, `su`, `yo`, `mi`, `ht`, `hy` and `rw`.
