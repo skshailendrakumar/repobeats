@@ -1683,7 +1683,14 @@ mod tests {
                 "{route}"
             );
             // the links of the top bar are the same on every page
-            for link in ["/activity", "/contributors", "/trophy", "/hero", "/arcade", "/gist"] {
+            for link in [
+                "/activity",
+                "/contributors",
+                "/trophy",
+                "/hero",
+                "/arcade",
+                "/gist",
+            ] {
                 assert!(
                     html.contains(&format!("href=\"{link}\"")),
                     "{route} lacks {link}"
