@@ -30,6 +30,8 @@ pub enum CardKind {
     Trophy,
     /// A profile photo as a mosaic, the name as a dot banner, the bio and the city.
     Hero,
+    /// The contribution calendar played as a game. See [`super::ArcadeOptions`].
+    Arcade,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq)]

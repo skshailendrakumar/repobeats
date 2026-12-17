@@ -1,4 +1,5 @@
 mod activity;
+mod arcade;
 mod colors;
 mod contributors;
 mod fill;
@@ -20,6 +21,10 @@ pub use activity::{
     ACTIVITY_LOCALES, ACTIVITY_THEMES, ActivityLocale, ActivityTheme, CardRenderError,
     CardRenderer, SvgCardRenderer, parse_activity_locale, parse_theme as parse_activity_theme,
     render, theme_ids as activity_theme_ids,
+};
+pub use arcade::{
+    ARCADE_THEMES, ArcadeFill, ArcadeGame, ArcadeOptions, ArcadeTheme, ArcadeView,
+    find_arcade_theme, render_arcade,
 };
 pub use colors::{COLOR_ROLES, ColorError, ColorScheme, Rgb};
 pub use contributors::{
