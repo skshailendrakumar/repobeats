@@ -72,6 +72,8 @@ Ranked trophies for a GitHub profile, a port of github-profile-trophy with its 2
 
 A profile card for a README: your photo as a mosaic of cells that follows the real image, your name as a dot-matrix banner, your bio and your city.
 
+<img alt="Hero card" src="docs/assets/hero-ember.svg">
+
 ### [`card: overview`](docs/cards/overview.md)
 
 Stars, forks, open issues, watchers, license, last push, latest release.

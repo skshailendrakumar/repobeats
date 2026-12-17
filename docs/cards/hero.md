@@ -6,6 +6,14 @@
 
 The name, the bio, the city and the photo come from your GitHub profile. Nothing needs to be typed twice: change the profile and run the Action again.
 
+<img alt="Hero card, ember theme" src="../assets/hero-ember.svg">
+
+Other looks: the `ice` theme and `portrait_color=original` (the real colors of the photo).
+
+<img alt="Hero card, ice theme" src="../assets/hero-ice.svg">
+
+<img alt="Hero card, original photo colors" src="../assets/hero-ember-original.svg">
+
 ## The portrait follows the real image
 
 The photo is cut into a grid of cells (36 x 36 by default), one color per cell. Two things keep it true to the original:
@@ -47,7 +55,7 @@ cargo run --example hero_preview -- me.png "theme=ember&portrait_color=original"
 | --- | --- | --- |
 | `theme` | `ember`, `matrix`, `ice`, `violet`, `mono` | `ember` |
 | `accent` | A hex color that replaces the theme's accent | theme |
-| `name` | The text of the banner. Up to 16 characters, drawn in capitals. | profile name, else the login |
+| `name` | The text of the banner. Up to 24 characters, drawn in capitals. A long name with spaces wraps onto two lines. | profile name, else the login |
 | `description` | The line under the banner. Up to two lines of 60 characters. | profile bio |
 | `location` | The city | profile location |
 | `portrait_color` | `theme` or `original` | `theme` |

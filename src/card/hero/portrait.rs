@@ -20,6 +20,10 @@ use image::{DynamicImage, RgbImage, imageops, imageops::FilterType};
 use super::theme::HeroTheme;
 use crate::card::Rgb;
 
+/// The mean distance (0 to 1) of the border of a photo from its average color
+/// under which the background counts as plain.
+const PLAIN_BACKGROUND: f64 = 0.08;
+
 /// How the cells of the portrait are colored.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub enum PortraitColor {
@@ -99,7 +103,7 @@ impl Portrait {
     ) -> Self {
         let cells = cells.max(1);
         let base = square(&flatten(image));
-        let (background, frame) = find_subject(&base);
+        let (background, frame, plain) = find_subject(&base);
         let cropped = imageops::crop_imm(&base, frame.0, frame.1, frame.2, frame.2).to_image();
         // Sharpen first, so the edges of the face survive the shrinking.
         let sharp = imageops::unsharpen(&cropped, 1.2, 2);
@@ -109,9 +113,17 @@ impl Portrait {
             .map(|pixel| Rgb(pixel[0], pixel[1], pixel[2]))
             .collect();
 
+        // With a plain background the cells that look like it fade into the
+        // card. A photo that fills the frame has no background to remove.
         let subject: Vec<f64> = samples
             .iter()
-            .map(|color| smoothstep(0.05, 0.22, distance(*color, background)))
+            .map(|color| {
+                if plain {
+                    smoothstep(0.05, 0.22, distance(*color, background))
+                } else {
+                    1.0
+                }
+            })
             .collect();
 
         // Stretch the lightness of the subject so the face uses the whole
@@ -131,13 +143,27 @@ impl Portrait {
             ),
         };
         let span = (high - low).max(0.05);
+        let rank = |light: f64| {
+            if lights.is_empty() {
+                return 0.5;
+            }
+            let below = lights.partition_point(|value| *value < light);
+            let upto = lights.partition_point(|value| *value <= light);
+            (below + upto) as f64 / 2.0 / lights.len() as f64
+        };
 
         let colors = samples
             .iter()
             .zip(&subject)
             .map(|(color, strength)| {
                 let cell = match mode {
-                    PortraitColor::Theme => theme.tone(contrast((luma(*color) - low) / span)),
+                    PortraitColor::Theme => {
+                        let light = luma(*color);
+                        // Half the stretched lightness, half its rank among
+                        // the cells: the rank spreads the tones evenly, so a
+                        // photo keeps the detail of its face.
+                        theme.tone(0.5 * contrast((light - low) / span) + 0.5 * rank(light))
+                    }
                     PortraitColor::Original => *color,
                 };
                 theme.dot_off.mix(cell, *strength)
@@ -175,7 +201,7 @@ fn square(image: &RgbImage) -> RgbImage {
 /// The background color of the photo, and the square `(left, top, side)` that
 /// frames the subject: the box of everything that differs from the background,
 /// with a margin. A face that is small in the photo fills the card this way.
-fn find_subject(base: &RgbImage) -> (Rgb, (u32, u32, u32)) {
+fn find_subject(base: &RgbImage) -> (Rgb, (u32, u32, u32), bool) {
     const GRID: u32 = 96;
     let side = base.width();
     let thumb = imageops::resize(base, GRID, GRID, FilterType::Triangle);
@@ -187,6 +213,16 @@ fn find_subject(base: &RgbImage) -> (Rgb, (u32, u32, u32)) {
         .flat_map(|i| [at(i, 0), at(i, GRID - 1), at(0, i), at(GRID - 1, i)])
         .collect();
     let background = average(&border);
+    // A plain background is one color all around the photo. Anything else (a
+    // room, a street, a sky) is part of the picture, so it is kept whole.
+    let spread = border
+        .iter()
+        .map(|color| distance(*color, background))
+        .sum::<f64>()
+        / border.len() as f64;
+    if spread > PLAIN_BACKGROUND {
+        return (background, (0, 0, side), false);
+    }
 
     let (mut xs, mut ys) = (Vec::new(), Vec::new());
     for y in 0..GRID {
@@ -197,7 +233,7 @@ fn find_subject(base: &RgbImage) -> (Rgb, (u32, u32, u32)) {
             }
         }
     }
-    let whole = (background, (0, 0, side));
+    let whole = (background, (0, 0, side), true);
     if xs.len() < (GRID * GRID / 200) as usize {
         return whole;
     }
@@ -229,6 +265,7 @@ fn find_subject(base: &RgbImage) -> (Rgb, (u32, u32, u32)) {
                 .min(side - frame.1.min(side - 1))
                 .max(1),
         ),
+        true,
     )
 }
 
@@ -317,6 +354,43 @@ mod tests {
             .filter(|color| **color != theme.dot_off)
             .count();
         assert!(filled * 2 > portrait.colors.len(), "{filled} of 256");
+    }
+
+    /// A photo that fills the frame: a dark-to-light gradient with a face-like
+    /// blob, so its border is not one color.
+    fn full_frame_photo() -> DynamicImage {
+        let image = RgbImage::from_fn(128, 128, |x, y| {
+            let (dx, dy) = (f64::from(x) - 64.0, f64::from(y) - 64.0);
+            let ground = (f64::from(x) * 1.6 + 20.0).min(255.0) as u8;
+            if dx * dx + dy * dy < 30.0 * 30.0 {
+                Pixel([200, 140, 110])
+            } else {
+                Pixel([ground, ground, ground])
+            }
+        });
+        DynamicImage::ImageRgb8(image)
+    }
+
+    #[test]
+    fn a_photo_with_a_busy_background_is_kept_whole() {
+        let theme = HeroTheme::default_theme();
+        let portrait = Portrait::from_image(&full_frame_photo(), 24, PortraitColor::Theme, theme);
+        // Nothing is faded away: no border color is mistaken for a background.
+        assert!(
+            portrait.colors.iter().all(|color| *color != theme.dot_off),
+            "a cell of the photo was removed"
+        );
+    }
+
+    #[test]
+    fn the_tones_of_a_photo_are_spread_out() {
+        let theme = HeroTheme::default_theme();
+        let portrait = Portrait::from_image(&full_frame_photo(), 24, PortraitColor::Theme, theme);
+        let mut lights: Vec<f64> = portrait.colors.iter().map(|c| c.luminance()).collect();
+        lights.sort_by(f64::total_cmp);
+        let (low, high) = (lights[lights.len() / 10], lights[lights.len() * 9 / 10]);
+        // Both the shadow and the highlight tones are in use.
+        assert!(high - low > 0.25, "{low} {high}");
     }
 
     #[test]

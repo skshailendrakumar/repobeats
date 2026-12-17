@@ -4,7 +4,7 @@
 //! |------------------|----------------------------------------------------------------|--------------------|
 //! | `theme`          | One of the card's themes, see [`super::HERO_THEMES`]           | `ember`            |
 //! | `accent`         | Hex color that replaces the theme's accent                     | theme              |
-//! | `name`           | Text of the dot banner                                         | the profile name   |
+//! | `name`           | Text of the dot banner, up to 24 characters; long names wrap   | the profile name   |
 //! | `description`    | The line under the banner                                      | the profile's bio  |
 //! | `location`       | The city                                                       | the profile's city |
 //! | `portrait_color` | `theme` (the photo's shading in theme colors) or `original`    | `theme`            |
@@ -25,8 +25,8 @@ pub const MIN_CELLS: usize = 12;
 pub const MAX_CELLS: usize = 64;
 pub const DEFAULT_CELLS: usize = 36;
 
-/// The longest banner text; more is cut.
-pub const MAX_NAME: usize = 16;
+/// The longest banner text; more is cut, without an ellipsis.
+pub const MAX_NAME: usize = 24;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct HeroOptions {
