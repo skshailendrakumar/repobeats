@@ -4,14 +4,15 @@ use anyhow::{Context, Result, bail};
 use chrono::Utc;
 use repobeats::{
     card::{
-        ActivityTheme, CardKind, CardOptions, CardRenderer, CardSize, CardStyle, ColorScheme,
-        ContributorsTheme, GistOptions, GraphOptions, HeroOptions, LanguagesOptions,
+        ActivityTheme, ArcadeOptions, CardKind, CardOptions, CardRenderer, CardSize, CardStyle,
+        ColorScheme, ContributorsTheme, GistOptions, GraphOptions, HeroOptions, LanguagesOptions,
         LanguagesSubject, OverviewTheme, PeriodDays, PinOptions, StatsOptions, StreakOptions,
         SvgCardRenderer, TrophyOptions, activity_theme_ids, compute_streak, contributors_theme_ids,
         graph_dates, overview_theme_ids, parse_activity_locale, parse_activity_theme,
         parse_contributors_locale, parse_contributors_theme, parse_gist_id, parse_overview_locale,
-        parse_overview_theme, render_contributors, render_gist, render_graph, render_hero,
-        render_languages, render_overview, render_pin, render_stats, render_streak, render_trophy,
+        parse_overview_theme, render_arcade, render_contributors, render_gist, render_graph,
+        render_hero, render_languages, render_overview, render_pin, render_stats, render_streak,
+        render_trophy,
     },
     collector::Collector,
     domain::{RepositoryName, parse_username},
@@ -21,7 +22,7 @@ const USAGE: &str = "\
 repobeats: write a GitHub repository activity card to an SVG file.
 
 Usage: repobeats [--repo OWNER/NAME] [--user OWNER]
-                 [--card activity|languages|contributors|overview|graph|streak|stats|pin|gist|trophy|hero]
+                 [--card activity|languages|contributors|overview|graph|streak|stats|pin|gist|trophy|hero|arcade]
                  [--theme light|dark|github-dimmed|dracula|nord|tokyo-night|solarized-light|
                           aurora|neon-nights|sunset|emerald|ultraviolet|
                           cyber-lime|crimson|gold-rush|bubblegum|mint-fresh|
@@ -37,6 +38,7 @@ Usage: repobeats [--repo OWNER/NAME] [--user OWNER]
                  [--gist-id GIST_ID] [--gist-options \"theme=radical&show_owner=true\"]
                  [--trophy-options \"theme=onedark&column=4\"]
                  [--hero-options \"theme=ember&portrait_color=original\"] [--hero-image PHOTO]
+                 [--arcade-options \"game=crane&view=3d\"]
                  [--graph-options \"days=31&area=true&line=58a6ff\"]
                  [--filename FILE.svg] [--max-pages N]
 
@@ -120,6 +122,13 @@ query string (theme, accent, name, description, location, portrait_color=theme|
 original, cells, hide_portrait, hide_border). --hero-image PHOTO uses a local
 PNG, JPEG, GIF or WebP file instead of the profile photo.
 
+--card arcade plays the contribution calendar of a GitHub profile as a game
+(needs --user and a token): a container crane, a snake or a brick breaker. It
+has its own themes (dark, light, auto, halloween, ocean, neon, dracula). Extra
+options go in --arcade-options as a URL query string (game=crane|snake|bricks,
+view=flat|3d, theme, speed, fill=layers|columns, seed, hide_border). view=3d is
+for the crane only.
+
 --card graph draws the contribution line graph of a GitHub profile (the daily
 counts on the user's contribution calendar). It takes --user (no --repo) and
 needs a token. The graph has its own list of themes, so --theme is read from
@@ -150,6 +159,7 @@ struct Args {
     trophy_options: Option<String>,
     hero_options: Option<String>,
     hero_image: Option<String>,
+    arcade_options: Option<String>,
     filename: Option<String>,
     max_pages: Option<String>,
 }
@@ -183,6 +193,7 @@ impl Args {
                 "--trophy-options" => &mut args.trophy_options,
                 "--hero-options" => &mut args.hero_options,
                 "--hero-image" => &mut args.hero_image,
+                "--arcade-options" => &mut args.arcade_options,
                 "--filename" => &mut args.filename,
                 "--max-pages" => &mut args.max_pages,
                 other => bail!("unknown argument `{other}`\n\n{USAGE}"),
@@ -282,6 +293,7 @@ async fn repository_card(
         CardKind::Gist => bail!("the gist card is drawn by `run`"),
         CardKind::Trophy => bail!("the trophy card is of a user, not a repository"),
         CardKind::Hero => bail!("the hero card is of a user, not a repository"),
+        CardKind::Arcade => bail!("the arcade card is of a user, not a repository"),
     })
 }
 
@@ -289,7 +301,7 @@ async fn run() -> Result<()> {
     let mut args = Args::parse()?;
     let kind = enum_value::<CardKind>(
         pick(args.card.take(), "CARD"),
-        "card (activity, languages, contributors, overview, graph, streak, stats, pin, gist, trophy or hero)",
+        "card (activity, languages, contributors, overview, graph, streak, stats, pin, gist, trophy, hero or arcade)",
     )?;
     // Every card has its own theme list, in its own folder under `src/card/`.
     let theme_arg = pick(args.theme.take(), "THEME");
@@ -302,6 +314,7 @@ async fn run() -> Result<()> {
         | CardKind::Pin
         | CardKind::Gist
         | CardKind::Hero
+        | CardKind::Arcade
         | CardKind::Trophy => theme_arg,
         CardKind::Activity => {
             themes.activity = repository_theme(
@@ -475,6 +488,20 @@ async fn run() -> Result<()> {
             HeroOptions::from_query(&query)
         })
         .transpose()?;
+    let arcade = (options.kind == CardKind::Arcade)
+        .then(|| {
+            let query = pick(args.arcade_options.take(), "ARCADE_OPTIONS").unwrap_or_default();
+            // `--theme` goes first, so a `theme=` inside --arcade-options wins.
+            let query = match graph_theme.clone() {
+                Some(theme) => format!(
+                    "theme={}&{query}",
+                    form_urlencoded::byte_serialize(theme.as_bytes()).collect::<String>()
+                ),
+                None => query,
+            };
+            ArcadeOptions::from_query(&query)
+        })
+        .transpose()?;
     let languages = (options.kind == CardKind::Languages)
         .then(|| {
             let query =
@@ -517,6 +544,13 @@ async fn run() -> Result<()> {
         eprintln!("repobeats: collecting contributions of {username} ({from} to {to})");
         let calendar = collector.contributions(&username, from, to).await?;
         render_graph(&calendar, today, options, &graph)?
+    } else if let Some(arcade) = arcade {
+        let login = username(&mut args)?;
+        let today = Utc::now().date_naive();
+        let from = today - chrono::Duration::days(364);
+        eprintln!("repobeats: collecting contributions of {login} ({from} to {today})");
+        let calendar = collector.contributions(&login, from, today).await?;
+        render_arcade(&calendar, options, &arcade)
     } else if let Some(streak) = streak {
         let login = username(&mut args)?;
         let today = Utc::now().date_naive();
