@@ -30,10 +30,11 @@ const HEIGHT: f64 = 288.0;
 const PAD: f64 = 24.0;
 /// The portrait is a square of this side.
 const PORTRAIT: f64 = 240.0;
-/// The banner is `BANNER_ROWS` dots high: the 7 rows of the font and a margin.
-const BANNER_ROWS: usize = ROWS + 2;
 const BANNER_HEIGHT: f64 = 165.0;
 const MIN_BANNER_COLUMNS: usize = 27;
+/// The smallest distance between the dots of the banner before a long name
+/// is split into two lines.
+const MIN_PITCH: f64 = 12.0;
 /// Characters of one line of the description.
 const LINE: usize = 60;
 
@@ -95,36 +96,99 @@ fn wrap(text: &str) -> Vec<String> {
     lines
 }
 
+/// The text of the banner: the name, cut to `MAX_NAME` characters. It is cut
+/// without an ellipsis, since the dot font has none.
+fn description_lines(data: &HeroData, options: &HeroOptions) -> Vec<String> {
+    options
+        .description
+        .as_deref()
+        .or(data.bio.as_deref())
+        .map(wrap)
+        .unwrap_or_default()
+}
+
 fn banner_text(data: &HeroData, options: &HeroOptions) -> String {
     let name = options
         .name
         .as_deref()
         .or(data.name.as_deref())
         .unwrap_or(&data.login);
-    ellipsize(name, MAX_NAME)
+    let name: String = name.split_whitespace().collect::<Vec<_>>().join(" ");
+    name.chars()
+        .take(MAX_NAME)
+        .collect::<String>()
+        .trim_end()
+        .to_owned()
+}
+
+/// Rows of dots of a banner of `lines` lines: the font's rows, one row between
+/// lines and a row of margin above and below.
+fn banner_rows(lines: usize) -> usize {
+    lines * ROWS + lines.saturating_sub(1) + 2
+}
+
+/// Columns of a banner: the widest line and a margin, never fewer than
+/// `MIN_BANNER_COLUMNS`.
+fn banner_columns(lines: &[String]) -> usize {
+    let widest = lines
+        .iter()
+        .map(|line| text_columns(line))
+        .max()
+        .unwrap_or(0);
+    (widest + 4).max(MIN_BANNER_COLUMNS)
+}
+
+/// The distance between dots, which is what the text size follows.
+fn banner_pitch(lines: &[String], width: f64) -> f64 {
+    (width / banner_columns(lines) as f64).min(BANNER_HEIGHT / banner_rows(lines.len()) as f64)
+}
+
+/// One line when the dots stay big enough, otherwise the name split in two at
+/// the space that makes the dots biggest. A single long word stays one line.
+fn banner_lines(text: &str, width: f64) -> Vec<String> {
+    let single = vec![text.to_owned()];
+    let words: Vec<&str> = text.split_whitespace().collect();
+    if words.len() < 2 || banner_pitch(&single, width) >= MIN_PITCH {
+        return single;
+    }
+    let split = (1..words.len())
+        .map(|at| vec![words[..at].join(" "), words[at..].join(" ")])
+        .max_by(|a, b| banner_pitch(a, width).total_cmp(&banner_pitch(b, width)))
+        .unwrap_or_else(|| single.clone());
+    if banner_pitch(&split, width) > banner_pitch(&single, width) {
+        split
+    } else {
+        single
+    }
 }
 
 fn banner(
     svg: &mut String,
-    text: &str,
+    lines: &[String],
     x: f64,
     y: f64,
     width: f64,
     theme: &HeroTheme,
     animate: bool,
 ) {
-    let columns = (text_columns(text) + 4).max(MIN_BANNER_COLUMNS);
-    let pitch = (width / columns as f64).min(BANNER_HEIGHT / BANNER_ROWS as f64);
+    let columns = banner_columns(lines);
+    let rows = banner_rows(lines.len());
+    let pitch = banner_pitch(lines, width);
     let size = pitch * 0.84;
     let radius = size * 0.14;
-    let offset = (columns - text_columns(text)) / 2;
-    let lit: std::collections::HashSet<(usize, usize)> = lit_dots(text)
-        .into_iter()
-        .map(|(row, column)| (row + 1, column + offset))
-        .collect();
+    let mut lit: std::collections::HashSet<(usize, usize)> = std::collections::HashSet::new();
+    for (index, line) in lines.iter().enumerate() {
+        let offset = (columns - text_columns(line)) / 2;
+        let first_row = 1 + index * (ROWS + 1);
+        lit.extend(
+            lit_dots(line)
+                .into_iter()
+                .map(|(row, column)| (row + first_row, column + offset)),
+        );
+    }
     let left = x + (width - pitch * columns as f64) / 2.0;
     let _ = write!(svg, r#"<g class="banner" fill="{}">"#, theme.dot_off);
-    for row in 0..BANNER_ROWS {
+    for row in 0..rows {
         for column in 0..columns {
             if lit.contains(&(row, column)) {
                 continue;
@@ -139,7 +203,7 @@ fn banner(
     }
     svg.push_str("</g>");
     let _ = write!(svg, r#"<g fill="{}">"#, theme.accent);
-    for row in 0..BANNER_ROWS {
+    for row in 0..rows {
         for column in 0..columns {
             if !lit.contains(&(row, column)) {
                 continue;
@@ -255,36 +319,55 @@ pub fn render_hero(data: &HeroData, card: CardOptions, options: &HeroOptions) ->
         portrait(&mut svg, &cells, PAD, PAD, theme);
     }
 
+    let lines = banner_lines(&banner_text(data, options), column_width);
+    let banner_height = banner_pitch(&lines, column_width) * banner_rows(lines.len()) as f64;
+    let description = description_lines(data, options);
+    let location = options.location.as_deref().or(data.location.as_deref());
+
+    // The banner and the text are one block, centered against the portrait, so
+    // a short name does not leave a gap above the description.
+    let first = banner_height + 30.0;
+    let last = first + 20.0 * description.len().saturating_sub(1) as f64;
+    let city = if description.is_empty() {
+        first
+    } else {
+        last + 20.0
+    } + 10.0;
+    let bottom = match (location.is_some(), description.is_empty()) {
+        (true, _) => city + 4.0,
+        (false, false) => last + 4.0,
+        (false, true) => banner_height,
+    };
+    let top = PAD + ((PORTRAIT - bottom) / 2.0).max(0.0);
+
     banner(
         &mut svg,
-        &banner_text(data, options),
+        &lines,
         column_x,
-        PAD,
+        top,
         column_width,
         theme,
         card.animate,
     );
 
-    let description = options.description.as_deref().or(data.bio.as_deref());
-    let mut y = PAD + BANNER_HEIGHT + 30.0;
     let _ = write!(svg, r#"<g class="in" style="animation-delay:500ms">"#);
-    for line in description.map(wrap).unwrap_or_default() {
+    for (index, line) in description.iter().enumerate() {
         let _ = write!(
             svg,
-            r#"<text class="m b" x="{column_x}" y="{y}" font-size="13" fill="{}">{}</text>"#,
+            r#"<text class="m b" x="{column_x}" y="{:.1}" font-size="13" fill="{}">{}</text>"#,
+            top + first + 20.0 * index as f64,
             theme.text,
-            escape(&line)
+            escape(line)
         );
-        y += 20.0;
     }
-    if let Some(location) = options.location.as_deref().or(data.location.as_deref()) {
+    if let Some(location) = location {
         let _ = write!(
             svg,
             r#"<rect x="{column_x}" y="{:.1}" width="8" height="8" rx="1.5" fill="{}"/><text class="m" x="{:.1}" y="{:.1}" font-size="12" fill="{}">{}</text>"#,
-            y + 2.0,
+            top + city - 8.0,
             theme.accent,
             column_x + 14.0,
-            y + 10.0,
+            top + city,
             theme.muted,
             escape(&ellipsize(location, 48))
         );
@@ -380,6 +463,70 @@ mod tests {
         };
         let svg = render_hero(&data(), card, &HeroOptions::default());
         assert!(!svg.contains("@keyframes") && !svg.contains(r#"class="dot""#));
+    }
+
+    #[test]
+    fn a_long_name_wraps_to_two_lines_instead_of_shrinking() {
+        let lines = banner_lines("SHAILENDRA KUMAR PATEL", 500.0);
+        assert_eq!(lines.len(), 2, "{lines:?}");
+        assert_eq!(lines.join(" "), "SHAILENDRA KUMAR PATEL");
+        // The dots stay larger than on one line.
+        assert!(
+            banner_pitch(&lines, 500.0) > banner_pitch(&["SHAILENDRA KUMAR PATEL".into()], 500.0)
+        );
+        // A short name, and one long word, stay on one line.
+        assert_eq!(banner_lines("NEEV", 500.0).len(), 1);
+        assert_eq!(banner_lines("SPATEL", 500.0).len(), 1);
+        assert_eq!(banner_lines("ABCDEFGHIJKLMNOP", 500.0).len(), 1);
+    }
+
+    #[test]
+    fn a_long_name_is_cut_without_an_ellipsis() {
+        let mut data = data();
+        data.name = Some("Shailendra Kumar Patel Of Bengaluru".into());
+        let text = banner_text(&data, &HeroOptions::default());
+        assert_eq!(text.chars().count(), MAX_NAME);
+        assert!(!text.contains('…'), "{text}");
+        assert!(text.starts_with("Shailendra Kumar Patel"));
+    }
+
+    #[test]
+    fn the_text_follows_the_banner_with_no_gap() {
+        // The first line of the description is 30 units under the banner, for a
+        // short name (a small banner) as well as for a tall one.
+        for name in ["NEEV", "SPATEL"] {
+            let mut data = data();
+            data.name = Some(name.into());
+            let svg = draw(&data, "");
+            let lines = banner_lines(name, 500.0);
+            let height = banner_pitch(&lines, 500.0) * banner_rows(lines.len()) as f64;
+            let first = svg
+                .split(r#"class="m b" x="290" y=""#)
+                .nth(1)
+                .and_then(|rest| rest.split('"').next())
+                .and_then(|y| y.parse::<f64>().ok())
+                .expect("the description is drawn");
+            let banner_top = svg
+                .split(r#"<g class="banner""#)
+                .nth(1)
+                .and_then(|rest| rest.split(r#" y=""#).nth(1))
+                .and_then(|rest| rest.split('"').next())
+                .and_then(|y| y.parse::<f64>().ok())
+                .expect("the banner is drawn");
+            assert!(
+                (first - (banner_top + height + 30.0)).abs() < 1.0,
+                "{name}: {first} {banner_top} {height}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_profile_with_no_bio_still_draws_the_city() {
+        let mut data = data();
+        data.bio = None;
+        let svg = draw(&data, "");
+        assert!(svg.contains("Bengaluru, India"));
+        assert!(!svg.contains(r#"class="m b""#));
     }
 
     #[test]
