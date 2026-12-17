@@ -74,6 +74,12 @@ A profile card for a README: your photo as a mosaic of cells that follows the re
 
 <img alt="Hero card" src="docs/assets/hero-ember.svg">
 
+### [`card: arcade`](docs/cards/arcade.md)
+
+The contribution calendar of a profile played as a game: a container crane (2D or 3D), a snake or a brick breaker.
+
+<img alt="Arcade card, 3D crane" src="docs/assets/arcade-crane-3d.svg">
+
 ### [`card: overview`](docs/cards/overview.md)
 
 Stars, forks, open issues, watchers, license, last push, latest release.
@@ -140,6 +146,7 @@ Then embed the file:
 | [`gist`](docs/cards/gist.md) | One gist with its description, language, stars and forks, with the github-readme-stats themes. |
 | [`trophy`](docs/cards/trophy.md) | Ranked trophies for a GitHub profile, with the github-profile-trophy themes. |
 | [`hero`](docs/cards/hero.md) | A profile card: the photo as a mosaic that follows the real image, the name as a dot banner, the bio and the city. |
+| [`arcade`](docs/cards/arcade.md) | The contribution calendar as a container crane (2D or 3D), snake or brick breaker game. |
 
 ### Guides
 
