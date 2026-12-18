@@ -8,6 +8,7 @@ repository = "https://github.com/spatelpatidar/repobeats"
 
 [dependencies]
 anyhow = "1.0.99"
+base64 = "0.22.1"
 form_urlencoded = "1.2.2"
 chrono = { version = "0.4.41", features = ["serde"] }
 octocrab = "0.54.1"
