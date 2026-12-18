@@ -24,6 +24,9 @@ Every input of the Action. The same options exist on the command line (see [Loca
 | `hero_image` | empty | Only for `card: hero`. A PNG, JPEG, GIF or WebP file in the workspace to use instead of the profile photo. |
 | `arcade_options` | empty | Only for `card: arcade`. A query string such as `game=crane&view=3d`. Set `user`. A token is required. See [Arcade card](cards/arcade.md). |
 | `trophy_options` | empty | Only for `card: trophy`. A query string such as `theme=onedark&column=4`. See [Trophy card](cards/trophy.md). |
+| `chat_options` | empty | Only for `card: chat`. A query string such as `layout=whatsapp&theme=emerald&locale=fr`. Set `user`. See [Chat card](cards/chat.md). |
+| `chat_messages` | empty | Only for `card: chat`. Lines starting with `<` (visitor) or `>` (you), 5 per side. See [Chat card](cards/chat.md). |
+| `chat_file` | empty | Only for `card: chat`. Path of a JSON file with `name`, `status`, `label`, `avatar`, `messages` and `locales`. See [Chat card](cards/chat.md). |
 | `languages_options` | empty | Only for `card: languages`. A query string such as `layout=compact&langs_count=8`. Set `user` and no `repo` for all of a user's repositories. See [Languages card](cards/languages.md). |
 | `style_options` | empty | Only for `activity`, `contributors` and `overview`. A query string of per-part colors such as `bg_color=35,4158d0,c850c0&title_color=ffffff&primary_color=ff0066`. See [Advanced colors](themes-and-colors.md#advanced-colors). |
 | `graph_options` | empty | Only for `card: graph` (set `user`, no `repo`). A query string such as `days=31&area=true`. See [Contribution graph](cards/graph.md). |

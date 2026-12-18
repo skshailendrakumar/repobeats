@@ -19,11 +19,11 @@ inputs:
     required: false
     default: ''
   card:
-    description: "Which card to draw: `activity` (issues, pull requests, pushes, top contributors), `languages` (language breakdown of one repository, or of all of a user's repositories when you set `user` and no `repo`), `contributors` (ranked contributors with bars) or `overview` (stars, forks, issues, license, last push, latest release) or `graph` (line graph of a GitHub profile's daily contributions: set `user`, see `graph_options`) or `streak` (total contributions, current streak and longest streak of a GitHub profile: set `user`, see `streak_options`) or `stats` (stars, commits, pull requests, issues, contributions and a rank of a GitHub profile: set `user`, see `stats_options`) or `pin` (one repository with its description, language, stars and forks: set `repo`, see `pin_options`) or `gist` (one gist with its description, language, stars and forks: set `gist_id`, see `gist_options`) or `trophy` (ranked trophies of a GitHub profile: set `user`, see `trophy_options`) or `hero` (profile photo as a mosaic, name as a dot banner, bio and city: set `user`, see `hero_options`) or `arcade` (the contribution calendar as a crane, snake or brick breaker game: set `user`, see `arcade_options`)."
+    description: "Which card to draw: `activity` (issues, pull requests, pushes, top contributors), `languages` (language breakdown of one repository, or of all of a user's repositories when you set `user` and no `repo`), `contributors` (ranked contributors with bars) or `overview` (stars, forks, issues, license, last push, latest release) or `graph` (line graph of a GitHub profile's daily contributions: set `user`, see `graph_options`) or `streak` (total contributions, current streak and longest streak of a GitHub profile: set `user`, see `streak_options`) or `stats` (stars, commits, pull requests, issues, contributions and a rank of a GitHub profile: set `user`, see `stats_options`) or `pin` (one repository with its description, language, stars and forks: set `repo`, see `pin_options`) or `gist` (one gist with its description, language, stars and forks: set `gist_id`, see `gist_options`) or `trophy` (ranked trophies of a GitHub profile: set `user`, see `trophy_options`) or `hero` (profile photo as a mosaic, name as a dot banner, bio and city: set `user`, see `hero_options`) or `arcade` (the contribution calendar as a crane, snake or brick breaker game: set `user`, see `arcade_options`) or `chat` (a GitHub profile told as a chat in the look of WhatsApp, iMessage, Instagram, Telegram or Messenger: set `user`, see `chat_options`; needs no token)."
     required: false
     default: activity
   theme:
-    description: "`light`, `dark`, `github-dimmed`, `dracula`, `nord`, `tokyo-night`, `solarized-light`, `aurora`, `neon-nights`, `sunset`, `emerald`, `ultraviolet`, `cyber-lime`, `crimson`, `gold-rush`, `bubblegum`, `mint-fresh`, `sky-pop` or `citrus` (for the activity, contributors and overview cards). The graph, languages, streak, stats, pin, gist and trophy cards read this from their own theme lists (the streak card has 167)."
+    description: "`light`, `dark`, `github-dimmed`, `dracula`, `nord`, `tokyo-night`, `solarized-light`, `aurora`, `neon-nights`, `sunset`, `emerald`, `ultraviolet`, `cyber-lime`, `crimson`, `gold-rush`, `bubblegum`, `mint-fresh`, `sky-pop` or `citrus` (for the activity, contributors and overview cards). The chat card also takes `dark`, `light` (the colors of the chat app it imitates), `dracula`, `nord`, `tokyo-night`, `sunset`, `emerald`, `ultraviolet`, `neon-nights`, `aurora`, `radical`, `mono` and `rose`. The graph, languages, streak, stats, pin, gist and trophy cards read this from their own theme lists (the streak card has 167)."
     required: false
     default: ""
   colors:
@@ -90,6 +90,15 @@ inputs:
     description: "Only for `card: arcade`. URL query string with the arcade options, for example `game=crane&view=3d&theme=auto`. Supported: game (crane, snake, bricks), view (flat, 3d for the crane), theme (dark, light, auto, halloween, ocean, neon, dracula, github, github-dark, github-halloween, github-halloween-dark, dracula-green), speed (0.25 to 4), fill (layers, columns), seed, hide_border. Set `user`. A token is required."
     required: false
     default: ''
+  chat_options:
+    description: "Only for `card: chat`. URL query string with the chat options, for example `layout=whatsapp&locale=hi&theme=dark`. Supported: layout (default, whatsapp, imessage, instagram, telegram, messenger), theme, locale, name, status, label, avatar (none or an https address), show_time, show_input, time, width, hide_border, border_radius, bg_color, header_color, text_color, sent_color, sent_text_color, recv_color, accent_color."
+    required: false
+  chat_messages:
+    description: "Only for `card: chat`. The conversation, up to 5 messages per side. A line starting with `<` is the visitor, a line starting with `>` is you. Left out, it is built from the GitHub profile in the language of `locale`."
+    required: false
+  chat_file:
+    description: "Only for `card: chat`. Path of a JSON file in the checked-out repository with `name`, `status`, `label`, `messages` and a `locales` object that translates them per language. See docs/cards/chat.md."
+    required: false
   filename:
     description: Path of the SVG file to write, relative to the workspace.
     required: false
