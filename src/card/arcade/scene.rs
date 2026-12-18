@@ -63,7 +63,8 @@ impl Scene {
                 let level = if count == 0 {
                     0
                 } else {
-                    1 + cuts.iter().filter(|&&cut| count > cut).count()
+                    (1 + cuts.iter().filter(|&&cut| count > cut).count())
+                        .min(options.theme.level_count())
                 };
                 Cell {
                     col: (at / 7).min(53),
@@ -219,11 +220,14 @@ impl Scene {
         let shown = self.shown_width;
         let shown_height = (h * shown / w).round();
         let mut legend = String::new();
-        for i in 0..6 {
+        // a theme with four levels has one swatch less, moved right to fill the gap
+        let swatches = self.theme.level_count() + 1;
+        let shift = (6 - swatches) as f64 * 21.0;
+        for i in 0..swatches {
             let _ = write!(
                 legend,
                 r#"<rect class="l{i}" x="{:.0}" y="{:.0}" width="15" height="15" rx="3"/>"#,
-                w - 190.0 + f64::from(i) * 21.0,
+                w - 190.0 + shift + i as f64 * 21.0,
                 h - 39.0
             );
         }
@@ -244,7 +248,7 @@ impl Scene {
             h - 1.0,
             self.labels(),
             h - 27.0,
-            w - 198.0,
+            w - 198.0 + shift,
             h - 27.0,
             w - 56.0,
             h - 27.0,

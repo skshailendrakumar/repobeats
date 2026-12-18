@@ -58,7 +58,26 @@ const LIGHT: Palette = palette([
     "#f26b1d", "#d9480f", "#8250df",
 ]);
 
-pub static ARCADE_THEMES: [ArcadeTheme; 7] = [
+// GitHub's own calendar colors. GitHub has four activity levels, so the last
+// one is repeated and the busiest two levels share it.
+const GITHUB_LIGHT: Palette = palette([
+    "#ffffff", "#1f2328", "#656d76", "#ebedf0", "#9be9a8", "#40c463", "#30a14e", "#216e39",
+    "#216e39", "#8250df", "#0969da",
+]);
+const GITHUB_DARK: Palette = palette([
+    "#0d1117", "#e6edf3", "#7d8590", "#161b22", "#0e4429", "#006d32", "#26a641", "#39d353",
+    "#39d353", "#a371f7", "#58a6ff",
+]);
+const HALLOWEEN_LIGHT: Palette = palette([
+    "#ffffff", "#1f2328", "#656d76", "#ebedf0", "#ffee4a", "#ffc501", "#fe9600", "#03001c",
+    "#03001c", "#8250df", "#0969da",
+]);
+const HALLOWEEN_DARK: Palette = palette([
+    "#0d1117", "#e6edf3", "#7d8590", "#161b22", "#631c03", "#bd561d", "#fa7a18", "#fddf68",
+    "#fddf68", "#a371f7", "#7ee787",
+]);
+
+pub static ARCADE_THEMES: [ArcadeTheme; 12] = [
     theme("dark", "Dark", DARK),
     theme("light", "Light", LIGHT),
     ArcadeTheme {
@@ -99,6 +118,32 @@ pub static ARCADE_THEMES: [ArcadeTheme; 7] = [
             "#f1fa8c", "#50fa7b", "#ffb86c",
         ]),
     ),
+    ArcadeTheme {
+        id: "github",
+        name: "GitHub",
+        palette: GITHUB_LIGHT,
+        dark: Some(GITHUB_DARK),
+    },
+    theme("github-dark", "GitHub Dark", GITHUB_DARK),
+    ArcadeTheme {
+        id: "github-halloween",
+        name: "GitHub Halloween",
+        palette: HALLOWEEN_LIGHT,
+        dark: Some(HALLOWEEN_DARK),
+    },
+    theme(
+        "github-halloween-dark",
+        "GitHub Halloween Dark",
+        HALLOWEEN_DARK,
+    ),
+    theme(
+        "dracula-green",
+        "Dracula Green",
+        palette([
+            "#282a36", "#bd93f9", "#9aa0bd", "#343746", "#24553d", "#2f8f5b", "#3fcf80", "#50fa7b",
+            "#50fa7b", "#ffb86c", "#ff79c6",
+        ]),
+    ),
 ];
 
 impl ArcadeTheme {
@@ -114,6 +159,15 @@ impl ArcadeTheme {
             ("accent", self.palette.accent),
             ("text", self.palette.muted),
         ]
+    }
+
+    /// How many activity levels the theme tells apart: 4 or 5.
+    pub(super) fn level_count(&self) -> usize {
+        if self.palette.levels[5] == self.palette.levels[4] {
+            4
+        } else {
+            5
+        }
     }
 
     pub(super) fn css(&self) -> String {
