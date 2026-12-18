@@ -92,6 +92,30 @@ fn animate_false_writes_a_still_card() {
 }
 
 #[test]
+fn the_github_themes_use_githubs_colors() {
+    let data = calendar(365, |i| (i % 9) as u32);
+    let card = CardOptions::default();
+    for (theme, colors) in [
+        ("github", ["#9be9a8", "#216e39", "#0e4429", "#39d353"]),
+        (
+            "github-halloween",
+            ["#ffee4a", "#03001c", "#631c03", "#fddf68"],
+        ),
+    ] {
+        let svg = draw(&data, &format!("theme={theme}"), card);
+        for color in colors {
+            assert!(svg.contains(color), "{theme} {color}");
+        }
+        // empty plus four levels, like GitHub, on the calendar and in the legend
+        assert!(
+            !svg.contains(r#"<g class="blk"><rect class="l5""#),
+            "{theme}"
+        );
+        assert_eq!(svg.matches(r#"width="15" height="15""#).count(), 5);
+    }
+}
+
+#[test]
 fn every_theme_is_accepted_and_the_login_is_escaped() {
     let mut data = calendar(30, |_| 1);
     data.login = "<a&b>".into();

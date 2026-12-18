@@ -45,7 +45,7 @@ HTTP server: `GET /arcade?username=YOUR_NAME&game=crane&view=3d`. Open `/arcade`
 | --- | --- | --- |
 | `game` | `crane` | `crane`, `snake` or `bricks`. |
 | `view` | `flat` | `flat` or `3d`. Only the crane has `3d`: a gantry rolls on rails, its trolley slides, the container is lowered. |
-| `theme` | `dark` | `dark`, `light`, `auto` (follows the viewer's system), `halloween`, `ocean`, `neon`, `dracula`. |
+| `theme` | `dark` | `dark`, `light`, `auto` (follows the viewer's system), `halloween`, `ocean`, `neon`, `dracula`, `github`, `github-dark`, `github-halloween`, `github-halloween-dark`, `dracula-green`. `github` and `github-halloween` use GitHub's own calendar colors and follow the viewer's light or dark setting. |
 | `speed` | `1` | 0.25 to 4. |
 | `fill` | `layers` | Crane order. `layers` fills the bottom row first. `columns` picks random weeks and stacks each from the bottom. |
 | `seed` | `7` | Changes the random order. |
