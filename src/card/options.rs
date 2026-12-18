@@ -32,6 +32,8 @@ pub enum CardKind {
     Hero,
     /// The contribution calendar played as a game. See [`super::ArcadeOptions`].
     Arcade,
+    /// A user's profile told as a chat in the look of WhatsApp, iMessage, ...
+    Chat,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq)]

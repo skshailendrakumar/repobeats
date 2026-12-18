@@ -5,14 +5,14 @@ use chrono::Utc;
 use repobeats::{
     card::{
         ActivityTheme, ArcadeOptions, CardKind, CardOptions, CardRenderer, CardSize, CardStyle,
-        ColorScheme, ContributorsTheme, GistOptions, GraphOptions, HeroOptions, LanguagesOptions,
-        LanguagesSubject, OverviewTheme, PeriodDays, PinOptions, StatsOptions, StreakOptions,
-        SvgCardRenderer, TrophyOptions, activity_theme_ids, compute_streak, contributors_theme_ids,
-        graph_dates, overview_theme_ids, parse_activity_locale, parse_activity_theme,
-        parse_contributors_locale, parse_contributors_theme, parse_gist_id, parse_overview_locale,
-        parse_overview_theme, render_arcade, render_contributors, render_gist, render_graph,
-        render_hero, render_languages, render_overview, render_pin, render_stats, render_streak,
-        render_trophy,
+        ChatOptions, ColorScheme, ContributorsTheme, GistOptions, GraphOptions, HeroOptions,
+        LanguagesOptions, LanguagesSubject, OverviewTheme, PeriodDays, PinOptions, StatsOptions,
+        StreakOptions, SvgCardRenderer, TrophyOptions, activity_theme_ids, compute_streak,
+        contributors_theme_ids, graph_dates, overview_theme_ids, parse_activity_locale,
+        parse_activity_theme, parse_contributors_locale, parse_contributors_theme, parse_gist_id,
+        parse_overview_locale, parse_overview_theme, render_arcade, render_chat,
+        render_contributors, render_gist, render_graph, render_hero, render_languages,
+        render_overview, render_pin, render_stats, render_streak, render_trophy,
     },
     collector::Collector,
     domain::{RepositoryName, parse_username},
@@ -22,7 +22,7 @@ const USAGE: &str = "\
 repobeats: write a GitHub repository activity card to an SVG file.
 
 Usage: repobeats [--repo OWNER/NAME] [--user OWNER]
-                 [--card activity|languages|contributors|overview|graph|streak|stats|pin|gist|trophy|hero|arcade]
+                 [--card activity|languages|contributors|overview|graph|streak|stats|pin|gist|trophy|hero|arcade|chat]
                  [--theme light|dark|github-dimmed|dracula|nord|tokyo-night|solarized-light|
                           aurora|neon-nights|sunset|emerald|ultraviolet|
                           cyber-lime|crimson|gold-rush|bubblegum|mint-fresh|
@@ -39,6 +39,8 @@ Usage: repobeats [--repo OWNER/NAME] [--user OWNER]
                  [--trophy-options \"theme=onedark&column=4\"]
                  [--hero-options \"theme=ember&portrait_color=original\"] [--hero-image PHOTO]
                  [--arcade-options \"game=crane&view=3d\"]
+                 [--chat-options \"layout=whatsapp&theme=dark&locale=hi\"]
+                 [--chat-messages MESSAGES] [--chat-file chat.json]
                  [--graph-options \"days=31&area=true&line=58a6ff\"]
                  [--filename FILE.svg] [--max-pages N]
 
@@ -130,6 +132,17 @@ options go in --arcade-options as a URL query string (game=crane|snake|bricks,
 view=flat|3d, theme, speed, fill=layers|columns, seed, hide_border). view=3d is
 for the crane only.
 
+--card chat tells a GitHub profile (--user, no token needed) as a chat in the look
+of a chat app. The name, avatar and, unless you write it, the conversation come
+from the profile. Extra options go in --chat-options as a URL query string
+(layout=default|whatsapp|imessage|instagram|telegram|messenger, theme=dark|
+light|dracula|nord|..., locale, name, status, label, avatar=none|https://...,
+show_time, show_input, time, width, hide_border, border_radius, bg_color,
+header_color, text_color, sent_color, sent_text_color, recv_color,
+accent_color). --chat-messages writes the conversation, up to 5 messages per
+side: a line starting with `<` is the visitor, one starting with `>` is you.
+--chat-file reads the same from a JSON file, with a translation per locale.
+
 --card graph draws the contribution line graph of a GitHub profile (the daily
 counts on the user's contribution calendar). It takes --user (no --repo) and
 needs a token. The graph has its own list of themes, so --theme is read from
@@ -161,6 +174,9 @@ struct Args {
     hero_options: Option<String>,
     hero_image: Option<String>,
     arcade_options: Option<String>,
+    chat_options: Option<String>,
+    chat_messages: Option<String>,
+    chat_file: Option<String>,
     filename: Option<String>,
     max_pages: Option<String>,
 }
@@ -195,6 +211,9 @@ impl Args {
                 "--hero-options" => &mut args.hero_options,
                 "--hero-image" => &mut args.hero_image,
                 "--arcade-options" => &mut args.arcade_options,
+                "--chat-options" => &mut args.chat_options,
+                "--chat-messages" => &mut args.chat_messages,
+                "--chat-file" => &mut args.chat_file,
                 "--filename" => &mut args.filename,
                 "--max-pages" => &mut args.max_pages,
                 other => bail!("unknown argument `{other}`\n\n{USAGE}"),
@@ -295,6 +314,7 @@ async fn repository_card(
         CardKind::Trophy => bail!("the trophy card is of a user, not a repository"),
         CardKind::Hero => bail!("the hero card is of a user, not a repository"),
         CardKind::Arcade => bail!("the arcade card is of a user, not a repository"),
+        CardKind::Chat => bail!("the chat card is of a user, not a repository"),
     })
 }
 
@@ -302,7 +322,7 @@ async fn run() -> Result<()> {
     let mut args = Args::parse()?;
     let kind = enum_value::<CardKind>(
         pick(args.card.take(), "CARD"),
-        "card (activity, languages, contributors, overview, graph, streak, stats, pin, gist, trophy, hero or arcade)",
+        "card (activity, languages, contributors, overview, graph, streak, stats, pin, gist, trophy, hero, arcade or chat)",
     )?;
     // Every card has its own theme list, in its own folder under `src/card/`.
     let theme_arg = pick(args.theme.take(), "THEME");
@@ -316,6 +336,7 @@ async fn run() -> Result<()> {
         | CardKind::Gist
         | CardKind::Hero
         | CardKind::Arcade
+        | CardKind::Chat
         | CardKind::Trophy => theme_arg,
         CardKind::Activity => {
             themes.activity = repository_theme(
@@ -461,6 +482,20 @@ async fn run() -> Result<()> {
             GistOptions::from_query(&query)
         })
         .transpose()?;
+    let chat = (options.kind == CardKind::Chat)
+        .then(|| {
+            let query = pick(args.chat_options.take(), "CHAT_OPTIONS").unwrap_or_default();
+            // `--theme` goes first, so a `theme=` inside --chat-options wins.
+            let query = match graph_theme.clone() {
+                Some(theme) => format!(
+                    "theme={}&{query}",
+                    form_urlencoded::byte_serialize(theme.as_bytes()).collect::<String>()
+                ),
+                None => query,
+            };
+            ChatOptions::from_query(&query)
+        })
+        .transpose()?;
     let trophy = (options.kind == CardKind::Trophy)
         .then(|| {
             let query = pick(args.trophy_options.take(), "TROPHY_OPTIONS").unwrap_or_default();
@@ -588,6 +623,21 @@ async fn run() -> Result<()> {
         eprintln!("repobeats: collecting the trophies of {login}");
         let data = collector.trophy(&login).await?;
         render_trophy(&data, Utc::now(), options, &trophy)
+    } else if let Some(mut chat) = chat {
+        let login = username(&mut args)?;
+        // The query wins over `chat_messages`, and both over the file.
+        if let Some(text) = pick(args.chat_messages.take(), "CHAT_MESSAGES") {
+            chat.set_messages(&text);
+        }
+        if let Some(path) = pick(args.chat_file.take(), "CHAT_FILE") {
+            let json = fs::read_to_string(&path)
+                .with_context(|| format!("cannot read the chat file `{path}`"))?;
+            chat.apply_file(&json)
+                .with_context(|| format!("the chat file `{path}` is not valid JSON"))?;
+        }
+        eprintln!("repobeats: collecting the chat card of {login}");
+        let data = collector.chat(&login, &chat.avatar).await?;
+        render_chat(&data, options, &chat)
     } else if let Some(pin) = pin {
         let repository = repository(&mut args)?;
         eprintln!("repobeats: collecting the pin card of {repository}");
