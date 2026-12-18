@@ -36,6 +36,12 @@
 //! stars, commits, followers and more) and `/trophy` alone the page that builds
 //! it.
 //!
+//! `GET /chat` is the page that shows a random chat card and the workflow that
+//! writes it. There is no hosted chat card of a real user: the card is made by
+//! the Action in the user's own workflow (`card: chat`). `GET /chat/sample.svg`
+//! draws a card of made-up data for that page, with `layout`, `theme` and
+//! `locale` (random when left out).
+//!
 //! `GET /hero?username=name` returns the hero card (the profile photo as a mosaic,
 //! the name as a dot banner, the bio and the city) and `/hero` alone the page that
 //! builds its URL.
@@ -43,7 +49,7 @@
 //! as a game: `game=crane|snake|bricks`, `view=3d` for the crane) and `/arcade`
 //! alone the page that builds its URL.
 //! `GET /locales?card=graph|languages|activity|overview|contributors|streak|stats|trophy|pin|gist` lists the translated languages of a card.
-//! `GET /themes?card=graph|languages|overview|streak|stats|pin|gist|trophy|hero|arcade` lists the themes of one card.
+//! `GET /themes?card=graph|languages|overview|streak|stats|pin|gist|trophy|hero|arcade|chat` lists the themes of one card.
 //! Every card has its own list (`GRAPH_THEMES`, `LANGUAGE_THEMES`,
 //! `STREAK_THEMES`, `STATS_THEMES`, `PIN_THEMES`, `GIST_THEMES`, `TROPHY_THEMES`,
 //! `OVERVIEW_THEMES`,
@@ -77,7 +83,8 @@ use chrono::{Duration as Days, NaiveDate, Utc};
 use repobeats::{
     card::{
         ACTIVITY_LOCALES, ACTIVITY_THEMES, ARCADE_THEMES, ActivityTheme, ArcadeOptions,
-        CONTRIBUTORS_LOCALES, CONTRIBUTORS_THEMES, CardKind, CardOptions, CardRenderer, CardSize,
+        AvatarSource, CHAT_LOCALES, CHAT_THEMES, CONTRIBUTORS_LOCALES, CONTRIBUTORS_THEMES,
+        CardKind, CardOptions, CardRenderer, CardSize, ChatData, ChatLayout, ChatOptions,
         ColorScheme, ContributorsTheme, GIST_LOCALES, GIST_THEMES, GRAPH_LOCALES, GRAPH_THEMES,
         GistData, GistOptions, GraphOptions, HERO_THEMES, HeroData, HeroOptions, LANGUAGE_LOCALES,
         LANGUAGE_THEMES, LanguagesOptions, LanguagesSubject, OVERVIEW_LOCALES, OVERVIEW_THEMES,
@@ -87,9 +94,9 @@ use repobeats::{
         compute_streak, contributors_theme_ids, graph_dates, overview_theme_ids,
         parse_activity_locale, parse_activity_theme, parse_contributors_locale,
         parse_contributors_theme, parse_gist_id, parse_overview_locale, parse_overview_theme,
-        render_arcade, render_contributors, render_gist, render_graph, render_graph_error,
-        render_hero, render_languages, render_overview, render_pin, render_stats, render_streak,
-        render_trophy,
+        render_arcade, render_chat, render_contributors, render_gist, render_graph,
+        render_graph_error, render_hero, render_languages, render_overview, render_pin,
+        render_stats, render_streak, render_trophy,
     },
     collector::Collector,
     domain::{RepositoryName, parse_username},
@@ -160,6 +167,7 @@ pages! {
     TROPHY_PAGE = "trophy.html",
     HERO_PAGE = "hero.html",
     ARCADE_PAGE = "arcade.html",
+    CHAT_PAGE = "chat.html",
     OVERVIEW_PAGE = "overview.html",
     ACTIVITY_PAGE = "activity.html",
     CONTRIBUTORS_PAGE = "contributors.html",
@@ -230,6 +238,8 @@ struct App {
     trophies: Memo<TrophyData>,
     /// A profile and its photo, by lowercased login (for the hero card).
     heroes: Memo<HeroData>,
+    /// A profile, its repositories and its picture, by lowercased login (for the chat card).
+    chats: Memo<ChatData>,
     /// Collectors with the spare tokens of the trophy card.
     spare_collectors: Vec<Collector>,
     /// Owners the repository cards may be drawn for. Empty allows every owner.
@@ -1320,7 +1330,7 @@ async fn themes(RawQuery(query): RawQuery) -> Response {
         Some(card) => match parse_enum::<CardKind>(
             "card",
             &card,
-            "use graph, languages, overview, streak, stats, pin, gist, trophy, hero, arcade, activity or contributors",
+            "use graph, languages, overview, streak, stats, pin, gist, trophy, hero, arcade, chat, activity or contributors",
         ) {
             Ok(kind) => kind,
             Err(error) => {
@@ -1341,6 +1351,136 @@ async fn themes(RawQuery(query): RawQuery) -> Response {
         serde_json::Value::Array(themes_of(kind)).to_string(),
     )
         .into_response()
+}
+
+/// `/chat`: the chat card of `username`, or the page that builds its URL.
+async fn chat(State(app): State<Arc<App>>, RawQuery(query): RawQuery) -> Response {
+    let query = query.unwrap_or_default();
+    if !names_a_target(&query, &["user", "username"]) {
+        return Html(CHAT_PAGE.as_str()).into_response();
+    }
+    chat_card(&app, &query).await
+}
+
+async fn chat_card(app: &App, query: &str) -> Response {
+    let pairs = form_urlencoded::parse(query.as_bytes())
+        .map(|(key, value)| (key.to_ascii_lowercase(), value.trim().to_owned()))
+        .filter(|(_, value)| !value.is_empty())
+        .collect::<Vec<_>>();
+    let get = |name: &str| {
+        pairs
+            .iter()
+            .rev()
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.as_str())
+    };
+    let Some(username) = get("username").or_else(|| get("user")) else {
+        return failure(
+            StatusCode::BAD_REQUEST,
+            &ParamError::Missing("username").to_string(),
+        );
+    };
+    let Ok(login) = parse_username(username) else {
+        let error = invalid("username", username, "use a GitHub username");
+        return failure(StatusCode::BAD_REQUEST, &error.to_string());
+    };
+    let card = match card_options(&get) {
+        Ok(card) => card,
+        Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
+    };
+    let options = match ChatOptions::from_pairs(pairs.iter().map(|(k, v)| (k.as_str(), v.as_str())))
+    {
+        Ok(options) => options,
+        Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
+    };
+    // The server never fetches an address a visitor chose. Only the GitHub
+    // avatar of the user can be shown here; `avatar=https://…` is for the Action.
+    if matches!(options.avatar, AvatarSource::Url(_)) {
+        let error = invalid(
+            "avatar",
+            "an address",
+            "use none, or leave it out for the GitHub avatar (an https address works in the Action only)",
+        );
+        return failure(StatusCode::BAD_REQUEST, &error.to_string());
+    }
+    if let Some(refusal) = refuse_owner(app, &login) {
+        return refusal;
+    }
+    // The profile, repositories and avatar are cached, so every layout, theme
+    // and language of a user is drawn from one fetch.
+    let key = login.to_ascii_lowercase();
+    let data = match app.chats.get(&key, app.ttl) {
+        Some(data) => data,
+        None => match fetch_chat(app, &login).await {
+            Ok(data) => {
+                let data = Arc::new(data);
+                app.chats.put(key, Arc::clone(&data), app.ttl);
+                data
+            }
+            Err(error) => return github_failure(&login, &error),
+        },
+    };
+    svg(
+        StatusCode::OK,
+        "public, max-age=1800",
+        render_chat(&data, card, &options),
+    )
+}
+
+async fn fetch_chat(app: &App, login: &str) -> Result<ChatData> {
+    let avatar = AvatarSource::GitHub;
+    let mut result = app.collector.chat(login, &avatar).await;
+    for collector in &app.spare_collectors {
+        match &result {
+            Err(error) if is_token_failure(&error.to_string()) => {
+                result = collector.chat(login, &avatar).await;
+            }
+            _ => break,
+        }
+    }
+    result
+}
+
+/// A chat card of made-up data, for the page above. `layout`, `theme` and
+/// `locale` (and the other chat options) are read from the query; what is left
+/// out is picked at random, so every visit shows a different card. Nothing is
+/// fetched from GitHub.
+async fn chat_sample(RawQuery(query): RawQuery) -> Response {
+    let query = query.unwrap_or_default();
+    let mut options = match ChatOptions::from_query(&query) {
+        Ok(options) => options,
+        Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
+    };
+    let asked = |name: &str| {
+        form_urlencoded::parse(query.as_bytes())
+            .any(|(key, value)| key.eq_ignore_ascii_case(name) && !value.trim().is_empty())
+    };
+    let pick = Utc::now().timestamp_subsec_nanos() as usize;
+    if !asked("layout") {
+        options.layout = ChatLayout::ALL[pick % ChatLayout::ALL.len()];
+    }
+    if !asked("theme") {
+        options.theme = &CHAT_THEMES[(pick / 7) % CHAT_THEMES.len()];
+    }
+    if !asked("locale") {
+        options.locale = &CHAT_LOCALES[(pick / 97) % CHAT_LOCALES.len()];
+    }
+    let pairs = form_urlencoded::parse(query.as_bytes())
+        .map(|(key, value)| (key.to_ascii_lowercase(), value.trim().to_owned()))
+        .collect::<Vec<_>>();
+    let get = |name: &str| {
+        pairs
+            .iter()
+            .rev()
+            .find(|(key, value)| key == name && !value.is_empty())
+            .map(|(_, value)| value.as_str())
+    };
+    let card = match card_options(&get) {
+        Ok(card) => card,
+        Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
+    };
+    let svg = render_chat(&ChatData::sample(), card, &options);
+    self::svg(StatusCode::OK, "no-store", svg)
 }
 
 /// Each entry: `id`, the swatch colors, and a `name` where the card has one.
@@ -1416,6 +1556,20 @@ fn themes_of(kind: CardKind) -> Vec<serde_json::Value> {
                     entry.insert(name.into(), color.into());
                 }
                 serde_json::Value::Object(entry)
+            })
+            .collect(),
+        CardKind::Chat => CHAT_THEMES
+            .iter()
+            .map(|theme| {
+                let palette = theme.palette(ChatLayout::Default);
+                serde_json::json!({
+                    "id": theme.id,
+                    "name": theme.name,
+                    "bg": palette.bg,
+                    "recv": palette.recv_bg,
+                    "sent": palette.sent_bg,
+                    "text": palette.recv_text,
+                })
             })
             .collect(),
         CardKind::Trophy => TROPHY_THEMES
@@ -1548,6 +1702,7 @@ async fn main() -> Result<()> {
         gists: Memo::new(),
         trophies: Memo::new(),
         heroes: Memo::new(),
+        chats: Memo::new(),
         spare_collectors: ["GITHUB_TOKEN1", "GITHUB_TOKEN2"]
             .iter()
             .filter_map(|name| env::var(name).ok().filter(|value| !value.trim().is_empty()))
@@ -1579,6 +1734,8 @@ async fn main() -> Result<()> {
             "/arcade.html",
             get(|RawQuery(query): RawQuery| async move { moved("/arcade", query) }),
         )
+        .route("/chat", get(chat))
+        .route("/chat/sample.svg", get(chat_sample))
         .route(
             "/languages.html",
             get(|RawQuery(query): RawQuery| async move { moved_page("/languages", query) }),

@@ -7,6 +7,7 @@
 
 use anyhow::{Context, Result, bail};
 use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
+use http_body_util::BodyExt;
 use octocrab::{
     Octocrab, Page,
     models::{issues::Issue, repos::RepoCommit},
@@ -19,8 +20,9 @@ use tokio::task::JoinSet;
 
 use crate::{
     card::{
-        GIST_COUNTS_QUERY, GistData, HeroData, MAX_REPOSITORY_PAGES, PinData, REPOSITORIES_QUERY,
-        TROPHY_QUERY, TrophyData, USER_QUERY, UserStats, parse_repositories_page,
+        AvatarSource, ChatAvatar, ChatData, GIST_COUNTS_QUERY, GistData, HeroData,
+        MAX_REPOSITORY_PAGES, PinData, REPOSITORIES_QUERY, TROPHY_QUERY, TrophyData, USER_QUERY,
+        UserStats, parse_repositories_page,
     },
     domain::RepositoryName,
     model::{
@@ -563,6 +565,95 @@ impl Collector {
             bail!("the photo is larger than 2 MB");
         }
         Ok(bytes.to_vec())
+    }
+
+    /// The facts of the chat card: the profile (one request, no token needed),
+    /// the owned repositories for the default conversation (one request, left
+    /// out if it fails) and the avatar picture (one request to GitHub's image
+    /// server, or to the `https://` address the user gave; the card is drawn
+    /// with the initials if it fails).
+    pub async fn chat(&self, login: &str, avatar: &AvatarSource) -> Result<ChatData> {
+        let user = self
+            .client
+            .get::<Value, _, ()>(format!("/users/{login}"), None::<&()>)
+            .await
+            .map_err(|error| {
+                if status(&error) == Some(404) {
+                    anyhow::anyhow!("GitHub returned 404 for chat: user `{login}` was not found")
+                } else {
+                    let hint = request_hint("user", &error);
+                    anyhow::Error::new(error).context(hint)
+                }
+            })?;
+        let mut data = ChatData::from_json(&user)
+            .with_context(|| format!("GitHub returned no profile for chat: user `{login}`"))?;
+        match self
+            .client
+            .get::<Value, _, ()>(
+                format!("/users/{login}/repos?per_page=100&sort=pushed&type=owner"),
+                None::<&()>,
+            )
+            .await
+        {
+            Ok(repos) => data = data.with_repos(&repos),
+            Err(error) => {
+                eprintln!("repobeats: could not read the repositories of {login}: {error}")
+            }
+        }
+        let url = match avatar {
+            AvatarSource::Hidden => None,
+            AvatarSource::Url(url) => Some(url.clone()),
+            AvatarSource::GitHub => data.avatar_url.as_ref().map(|url| {
+                let separator = if url.contains('?') { '&' } else { '?' };
+                format!("{url}{separator}s=160")
+            }),
+        };
+        if let Some(url) = url {
+            match self.picture(&url).await {
+                Ok(picture) => data.avatar = Some(picture),
+                Err(error) => eprintln!("repobeats: no avatar, drawing the initials: {error:#}"),
+            }
+        }
+        Ok(data)
+    }
+
+    /// A picture of at most 2 MB. Follows one redirect. The token is never sent
+    /// outside GitHub.
+    async fn picture(&self, url: &str) -> Result<ChatAvatar> {
+        const LIMIT: usize = 2 * 1024 * 1024;
+        let mut target = url.to_owned();
+        for _ in 0..2 {
+            let response = self
+                .client
+                ._get(target.clone())
+                .await
+                .with_context(|| format!("request for {target} failed"))?;
+            if response.status().is_redirection() {
+                let location = response
+                    .headers()
+                    .get("location")
+                    .and_then(|value| value.to_str().ok())
+                    .filter(|location| location.starts_with("https://"))
+                    .context("redirect without an https location")?;
+                target = location.to_owned();
+                continue;
+            }
+            if !response.status().is_success() {
+                bail!("{target} answered {}", response.status());
+            }
+            let bytes = response
+                .into_body()
+                .collect()
+                .await
+                .map_err(|error| anyhow::anyhow!("reading {target} failed: {error}"))?
+                .to_bytes();
+            if bytes.len() > LIMIT {
+                bail!("{target} is larger than 2 MB");
+            }
+            return ChatAvatar::from_bytes(&bytes)
+                .with_context(|| format!("{target} is not a PNG, JPEG, GIF or WebP picture"));
+        }
+        bail!("too many redirects for {url}")
     }
 
     async fn get_json(&self, route: &str, what: &str) -> Result<Value> {

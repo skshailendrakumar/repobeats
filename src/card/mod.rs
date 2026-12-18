@@ -1,5 +1,6 @@
 mod activity;
 mod arcade;
+mod chat;
 mod colors;
 mod contributors;
 mod fill;
@@ -25,6 +26,12 @@ pub use activity::{
 pub use arcade::{
     ARCADE_THEMES, ArcadeFill, ArcadeGame, ArcadeOptions, ArcadeTheme, ArcadeView,
     find_arcade_theme, render_arcade,
+};
+pub use chat::{
+    AvatarSource, CHAT_LOCALES, CHAT_THEMES, ChatAvatar, ChatColors, ChatContent, ChatData,
+    ChatLayout, ChatLocale, ChatMessage, ChatOptions, ChatRepo, ChatTheme, LayoutSpec,
+    MAX_PER_SIDE, MAX_TEXT, Palette, default_messages, locale_list as chat_locale_list,
+    parse_chat_locale, parse_messages, render_chat,
 };
 pub use colors::{COLOR_ROLES, ColorError, ColorScheme, Rgb};
 pub use contributors::{

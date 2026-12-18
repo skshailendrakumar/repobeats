@@ -1,0 +1,51 @@
+# Copy to .github/workflows/chat-card.yml in your profile repository (USERNAME/USERNAME).
+# `card: chat` needs a repobeats release that contains it; use @main until then.
+name: Chat card
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # only needed for output_action: commit
+
+jobs:
+  chat:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # 1. Everything from your GitHub profile, in WhatsApp style.
+      - uses: spatelpatidar/repobeats@v0
+        with:
+          card: chat
+          user: ${{ github.repository_owner }}
+          theme: emerald
+          chat_options: layout=whatsapp&locale=en
+          filename: chat-whatsapp.svg
+          output_action: commit
+
+      # 2. Your own 5 + 5 messages, iMessage style, in French.
+      - uses: spatelpatidar/repobeats@v0
+        with:
+          card: chat
+          user: ${{ github.repository_owner }}
+          chat_options: layout=imessage&theme=light&locale=fr
+          chat_messages: |
+            < Salut ! Tu fais quoi ?
+            > Des outils en Rust.
+            < C'est open source ?
+            > Oui, tout est sur GitHub.
+          filename: chat-imessage.svg
+          output_action: commit
+
+      # 3. Messages and per-language texts from a file in this repository.
+      #    chat.json: {"messages": "< Hi!\n> Hello!", "locales": {"hi": {"messages": "< नमस्ते!\n> नमस्कार!"}}}
+      - uses: spatelpatidar/repobeats@v0
+        with:
+          card: chat
+          user: ${{ github.repository_owner }}
+          chat_options: layout=telegram&theme=dracula&locale=hi
+          chat_file: chat.json
+          filename: chat-telegram.svg
+          output_action: commit
