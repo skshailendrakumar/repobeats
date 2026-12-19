@@ -1,8 +1,13 @@
 //! A crane places one container per active day. Order is random, but lower rows
 //! always go in before the rows above them.
-use super::options::{ArcadeFill, ArcadeOptions};
+//!
+//! With `pick=single` it carries one block at a time instead: a day is built from
+//! single blocks stacked one by one, and each block takes the day one colour level
+//! higher, like the profile calendar gets darker with more contributions.
+use super::options::{ArcadeFill, ArcadeOptions, ArcadePick};
 use super::rng::Rng;
 use super::scene::{Scene, Track, xy};
+use std::collections::HashMap;
 use std::fmt::Write;
 
 const RAIL_Y: f64 = 92.0; // flat view
@@ -25,14 +30,69 @@ pub fn order(s: &Scene, options: &ArcadeOptions) -> Vec<usize> {
     order
 }
 
-pub fn render(s: &Scene, speed: f64, order: &[usize]) -> String {
+/// One trip of the crane: one container, or one block of a day.
+#[derive(Clone, Copy, Debug)]
+pub struct Step {
+    /// The day it goes on.
+    pub cell: usize,
+    /// The colour level of the day once this step is placed.
+    pub level: usize,
+    /// The level of the day before this step (0 for an empty slot).
+    pub from: usize,
+}
+
+/// The trips of the crane. With `pick=multiple` there is one per day. With
+/// `pick=single` a day gets one trip per block, one for each level up to its own,
+/// and the trips are mixed like containers loaded onto a ship: each time the crane
+/// takes any day that is ready for its next block, at random, so no day is built
+/// in one go. A day's blocks still go on in order, lowest first. A day never gets
+/// more blocks than it has contributions, and its last block always lands on the
+/// real level, so the finished card matches the calendar.
+pub fn steps(s: &Scene, options: &ArcadeOptions, order: &[usize]) -> Vec<Step> {
+    if options.pick == ArcadePick::Multiple {
+        return order
+            .iter()
+            .map(|&cell| Step {
+                cell,
+                level: s.cells[cell].level,
+                from: 0,
+            })
+            .collect();
+    }
+    // (day, blocks still to place, level of the day so far)
+    let mut open: Vec<(usize, usize, usize)> = order
+        .iter()
+        .map(|&i| {
+            let c = &s.cells[i];
+            (i, c.level.min(c.count as usize).max(1), 0)
+        })
+        .collect();
+    let mut rng = Rng::new(options.seed ^ 0x5A17);
+    let mut steps = Vec::new();
+    while !open.is_empty() {
+        let at = rng.below(open.len());
+        let (cell, left, from) = open[at];
+        let c = &s.cells[cell];
+        // the last block lands on the real level, the others climb one by one
+        let level = if left == 1 { c.level } else { from + 1 };
+        steps.push(Step { cell, level, from });
+        if left == 1 {
+            open.swap_remove(at);
+        } else {
+            open[at] = (cell, left - 1, level);
+        }
+    }
+    steps
+}
+
+pub fn render(s: &Scene, speed: f64, steps: &[Step], layers: bool) -> String {
     // where the trolley sits above a slot, and how far the hook must drop
     let top = |col: f64, row: f64| (s.pos(col, row).0, RAIL_Y);
     let drop_to = |col: f64, row: f64| s.pos(col, row).1 - top(col, row).1;
     let short: f64 = 22.0; // hook depth while travelling
 
     let park = (s.cols as f64, 3.0);
-    let mut placed = vec![0.0; s.cells.len()];
+    let mut placed: HashMap<(usize, usize), f64> = HashMap::new();
     let mut trolley = Track::new(xy(top(park.0, park.1)));
     let mut gantry = Track::new(xy(s.pos(park.0, 0.0)));
     let mut cable = Track::new(format!("{short:.1}"));
@@ -45,15 +105,21 @@ pub fn render(s: &Scene, speed: f64, order: &[usize]) -> String {
     let mut t = 0.0;
     let mut here = park;
 
-    for &i in order {
-        let c = &s.cells[i];
+    for step in steps {
+        let c = &s.cells[step.cell];
+        let level = step.level;
         let next = (c.col as f64, c.row as f64);
         let dist = (next.0 - here.0).abs() + (next.1 - here.1).abs();
-        let travel = (0.3 + dist * 0.012) / speed;
+        // another block for the same day goes on without any travelling
+        let travel = if dist == 0.0 {
+            0.12 / speed
+        } else {
+            (0.3 + dist * 0.012) / speed
+        };
         // a new container appears on the hook, then travels
-        loads[c.level].at(t, "1");
+        loads[level].at(t, "1");
         claw.at(t, claw.last());
-        claw.at(t, claw_at(c.level));
+        claw.at(t, claw_at(level));
         trolley.at(t, trolley.last());
         gantry.at(t, gantry.last());
         t += travel;
@@ -61,20 +127,20 @@ pub fn render(s: &Scene, speed: f64, order: &[usize]) -> String {
         gantry.at(t, xy(s.pos(next.0, 0.0)));
         // lower
         let depth = drop_to(next.0, next.1);
-        cable.at(t, format!("{:.1}", short + claw_y(c.level) - 8.0));
+        cable.at(t, format!("{:.1}", short + claw_y(level) - 8.0));
         hook.at(t, format!("0,{short:.1}"));
         t += 0.32 / speed;
-        cable.at(t, format!("{:.1}", depth + claw_y(c.level) - 8.0));
+        cable.at(t, format!("{:.1}", depth + claw_y(level) - 8.0));
         hook.at(t, format!("0,{depth:.1}"));
         // release
         t += 0.08 / speed;
-        placed[i] = t;
-        loads[c.level].at(t, "0");
-        cable.at(t, format!("{:.1}", depth + claw_y(c.level) - 8.0));
+        placed.insert((step.cell, level), t);
+        loads[level].at(t, "0");
+        cable.at(t, format!("{:.1}", depth + claw_y(level) - 8.0));
         hook.at(t, format!("0,{depth:.1}"));
         // raise
         t += 0.2 / speed;
-        cable.at(t, format!("{:.1}", short + claw_y(c.level) - 8.0));
+        cable.at(t, format!("{:.1}", short + claw_y(level) - 8.0));
         hook.at(t, format!("0,{short:.1}"));
         here = next;
     }
@@ -86,12 +152,14 @@ pub fn render(s: &Scene, speed: f64, order: &[usize]) -> String {
     // hold the finished year, then clear it column by column
     let clear = t + 6.0;
     let dur = clear + s.cols as f64 * 0.04 + 1.5;
-    let grid = s.grid(|i| {
+    let grid = s.grid_with(layers, |i, level| {
         let gone = clear + s.cells[i].col as f64 * 0.04;
         let mut tr = Track::new("0");
-        tr.at(placed[i], "0");
-        tr.at(placed[i], "1");
-        tr.at(gone, "1");
+        if let Some(&at) = placed.get(&(i, level)) {
+            tr.at(at, "0");
+            tr.at(at, "1");
+        }
+        tr.at(gone, tr.last());
         tr.at(gone + 0.4, "0");
         tr.attr("opacity", dur, false)
     });
