@@ -1281,6 +1281,13 @@ input[type='color'].input {
                                 <option value="columns">Random weeks, bottom up</option>
                             </select>
                         </label>
+                        <label class="control" id="pick-control">
+                            <span class="control__label">Crane pick (crane only)</span>
+                            <select class="input" id="pick">
+                                <option value="multiple" selected>Multiple: a whole day at a time</option>
+                                <option value="single">Single: one block (commit) at a time</option>
+                            </select>
+                        </label>
                     </div>
 
                     <div class="group">
@@ -1339,7 +1346,7 @@ input[type='color'].input {
             <section class="links">
                 <a class="links__item" href="https://github.com/spatelpatidar/repobeats/blob/main/docs/cards/arcade.md">
                     <h3>Customization <span aria-hidden="true">↗</span></h3>
-                    <p>Every option for this card: games, themes, speed, crane order.</p>
+                    <p>Every option for this card: games, themes, speed, crane order, crane pick.</p>
                 </a>
                 <a class="links__item" href="https://github.com/spatelpatidar/repobeats#use-it">
                     <h3>GitHub Action <span aria-hidden="true">↗</span></h3>
@@ -1408,6 +1415,7 @@ const optionParams = () => {
     if (game === 'crane') {
         if ($('view').value !== 'flat') params.push(`view=${$('view').value}`);
         if ($('fill').value !== 'layers') params.push(`fill=${$('fill').value}`);
+        if ($('pick').value !== 'multiple') params.push(`pick=${$('pick').value}`);
     }
     for (const [name, standard] of [['speed', '1'], ['seed', '7']]) {
         const value = $(name).value.trim();
@@ -1530,12 +1538,13 @@ const build = async (event) => {
 };
 
 el.form.addEventListener('submit', build);
-// Snake and bricks are 2D: only the crane has a view and an order.
+// Snake and bricks are 2D: only the crane has a view, an order and a pick mode.
 const syncGame = () => {
     const crane = $('game').value === 'crane';
     if (!crane) $('view').value = 'flat';
     $('view-control').hidden = !crane;
     $('fill-control').hidden = !crane;
+    $('pick-control').hidden = !crane;
 };
 const controls = document.querySelector('.controls');
 controls.addEventListener('change', () => {
