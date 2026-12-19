@@ -1,6 +1,8 @@
 //! 3D gantry crane. The gantry rolls along two fixed ground rails, then the
 //! trolley slides along the girder, then the container is lowered into place.
+use super::crane::Step;
 use super::scene::{Scene, Track};
+use std::collections::HashMap;
 use std::fmt::Write;
 
 const HOIST: f64 = 125.0; // underside of the girder
@@ -75,7 +77,7 @@ fn ease(track: &mut Track, t0: f64, t1: f64, from: (f64, f64), to: (f64, f64)) {
     }
 }
 
-pub fn render(s: &Scene, speed: f64, order: &[usize]) -> String {
+pub fn render(s: &Scene, speed: f64, steps: &[Step], layers: bool) -> String {
     let o = s.pos(0.0, 0.0);
     // offset of a grid slot from the origin, on the ground
     let at = |col: f64, row: f64| {
@@ -85,6 +87,17 @@ pub fn render(s: &Scene, speed: f64, order: &[usize]) -> String {
     let ground = |col: f64, row: f64| s.pos(col, row);
     let raised = |p: (f64, f64), z: f64| format!("{:.1},{:.1}", p.0, p.1 - z);
 
+    // with single blocks the slab rides higher, clear of the tallest stack
+    let carry = if layers { CARRY + 14.0 } else { CARRY };
+    // where a stack of this level ends; an empty slot starts at the ground
+    let base_of = |level: usize| {
+        if level == 0 {
+            0.0
+        } else {
+            s.block_height(level)
+        }
+    };
+
     let park = (s.cols as f64 - 1.0, 3.0);
     let mut here = park;
     let first_h = s.block_height(1);
@@ -92,32 +105,41 @@ pub fn render(s: &Scene, speed: f64, order: &[usize]) -> String {
     let mut gantry = Track::new(raised(at(here.0, 0.0), 0.0));
     let mut trolley = Track::new(raised(at(here.0, here.1), 0.0));
     let mut base = Track::new(raised(ground(here.0, here.1), 0.0)); // ground point under the hook
-    let mut load = Track::new(raised(ground(here.0, here.1), CARRY));
-    let mut spreader = Track::new(raised(ground(here.0, here.1), CARRY + first_h));
+    let mut load = Track::new(raised(ground(here.0, here.1), carry));
+    let mut spreader = Track::new(raised(ground(here.0, here.1), carry + first_h));
     let mut sway = Track::new("0,0");
-    let mut reach = Track::new(format!("{:.1}", -(CARRY + first_h)));
+    let mut reach = Track::new(format!("{:.1}", -(carry + first_h)));
     let mut loads: Vec<Track> = (0..6).map(|_| Track::new("0")).collect();
     let mut carrying = Track::new("0");
-    let mut placed = vec![0.0; s.cells.len()];
+    let mut placed: HashMap<(usize, usize), f64> = HashMap::new();
     let mut t = 0.0;
 
-    for &i in order {
-        let c = &s.cells[i];
+    for step in steps {
+        let c = &s.cells[step.cell];
+        let level = step.level;
         let next = (c.col as f64, c.row as f64);
-        let h = s.block_height(c.level);
+        // a single block sits on what the day already has; a container on the ground
+        let stack_z = if layers { base_of(step.from) } else { 0.0 };
+        let h = s.block_height(level) - stack_z;
+        // another block for the same day goes on without any travelling
+        let same = next == here;
 
         // a new container is clamped on
-        loads[c.level].at(t, "1");
+        loads[level].at(t, "1");
         carrying.at(t, "1");
-        for (track, z) in [(&mut load, CARRY), (&mut spreader, CARRY + h)] {
+        for (track, z) in [(&mut load, carry), (&mut spreader, carry + h)] {
             track.at(t, track.last());
             track.at(t, raised(ground(here.0, here.1), z));
         }
         reach.at(t, reach.last());
-        reach.at(t, format!("{:.1}", -(CARRY + h)));
+        reach.at(t, format!("{:.1}", -(carry + h)));
 
         // 1. the whole gantry rolls to the week
-        let roll = (0.4 + (next.0 - here.0).abs() * 0.022) / speed;
+        let roll = if same {
+            0.06
+        } else {
+            0.4 + (next.0 - here.0).abs() * 0.022
+        } / speed;
         let lag = if next.0 > here.0 {
             -1.0
         } else if next.0 < here.0 {
@@ -137,8 +159,8 @@ pub fn render(s: &Scene, speed: f64, order: &[usize]) -> String {
             &mut load,
             t,
             t + roll,
-            (ground(here.0, here.1).0, ground(here.0, here.1).1 - CARRY),
-            (ground(mid.0, mid.1).0, ground(mid.0, mid.1).1 - CARRY),
+            (ground(here.0, here.1).0, ground(here.0, here.1).1 - carry),
+            (ground(mid.0, mid.1).0, ground(mid.0, mid.1).1 - carry),
         );
         ease(
             &mut spreader,
@@ -146,9 +168,9 @@ pub fn render(s: &Scene, speed: f64, order: &[usize]) -> String {
             t + roll,
             (
                 ground(here.0, here.1).0,
-                ground(here.0, here.1).1 - CARRY - h,
+                ground(here.0, here.1).1 - carry - h,
             ),
-            (ground(mid.0, mid.1).0, ground(mid.0, mid.1).1 - CARRY - h),
+            (ground(mid.0, mid.1).0, ground(mid.0, mid.1).1 - carry - h),
         );
         // the hanging load trails behind, then swings past when the gantry brakes
         sway.at(t, "0,0");
@@ -161,14 +183,18 @@ pub fn render(s: &Scene, speed: f64, order: &[usize]) -> String {
         t += roll;
 
         // 2. the trolley slides along the girder to the weekday
-        let slide = (0.25 + (next.1 - here.1).abs() * 0.07) / speed;
+        let slide = if same {
+            0.06
+        } else {
+            0.25 + (next.1 - here.1).abs() * 0.07
+        } / speed;
         for (track, from, to) in [
             (&mut trolley, at(mid.0, mid.1), at(next.0, next.1)),
             (&mut base, ground(mid.0, mid.1), ground(next.0, next.1)),
         ] {
             ease(track, t, t + slide, from, to);
         }
-        for (track, z) in [(&mut load, CARRY), (&mut spreader, CARRY + h)] {
+        for (track, z) in [(&mut load, carry), (&mut spreader, carry + h)] {
             let (a, b) = (ground(mid.0, mid.1), ground(next.0, next.1));
             ease(track, t, t + slide, (a.0, a.1 - z), (b.0, b.1 - z));
         }
@@ -181,21 +207,21 @@ pub fn render(s: &Scene, speed: f64, order: &[usize]) -> String {
 
         // 3. lower, unclamp, raise
         let p = ground(next.0, next.1);
-        reach.at(t, format!("{:.1}", -(CARRY + h)));
+        reach.at(t, format!("{:.1}", -(carry + h)));
         t += 0.45 / speed;
-        load.at(t, raised(p, 0.0));
-        spreader.at(t, raised(p, h));
-        reach.at(t, format!("{:.1}", -h));
+        load.at(t, raised(p, stack_z));
+        spreader.at(t, raised(p, stack_z + h));
+        reach.at(t, format!("{:.1}", -(stack_z + h)));
         t += 0.1 / speed;
-        placed[i] = t;
-        loads[c.level].at(t, "0");
+        placed.insert((step.cell, level), t);
+        loads[level].at(t, "0");
         carrying.at(t, "0");
-        load.at(t, raised(p, 0.0));
-        spreader.at(t, raised(p, h));
-        reach.at(t, format!("{:.1}", -h));
+        load.at(t, raised(p, stack_z));
+        spreader.at(t, raised(p, stack_z + h));
+        reach.at(t, format!("{:.1}", -(stack_z + h)));
         t += 0.3 / speed;
-        spreader.at(t, raised(p, CARRY + h));
-        reach.at(t, format!("{:.1}", -(CARRY + h)));
+        spreader.at(t, raised(p, carry + h));
+        reach.at(t, format!("{:.1}", -(carry + h)));
         here = next;
     }
 
@@ -203,10 +229,9 @@ pub fn render(s: &Scene, speed: f64, order: &[usize]) -> String {
     for track in [&mut gantry, &mut trolley, &mut base, &mut spreader] {
         track.at(t + 0.5, track.last());
     }
-    let h = s
-        .cells
-        .get(order.last().copied().unwrap_or(0))
-        .map_or(first_h, |c| s.block_height(c.level.max(1)));
+    let h = steps
+        .last()
+        .map_or(first_h, |step| s.block_height(step.level.max(1)));
     ease(
         &mut gantry,
         t + 0.5,
@@ -233,18 +258,20 @@ pub fn render(s: &Scene, speed: f64, order: &[usize]) -> String {
         &mut spreader,
         t + 0.5,
         t + 3.0,
-        (a.0, a.1 - CARRY - h),
-        (b.0, b.1 - CARRY - h),
+        (a.0, a.1 - carry - h),
+        (b.0, b.1 - carry - h),
     );
     let clear = t + 8.0;
     let dur = clear + s.cols as f64 * 0.04 + 1.5;
 
-    let grid = s.grid(|i| {
+    let grid = s.grid_with(layers, |i, level| {
         let gone = clear + s.cells[i].col as f64 * 0.04;
         let mut tr = Track::new("0");
-        tr.at(placed[i], "0");
-        tr.at(placed[i], "1");
-        tr.at(gone, "1");
+        if let Some(&at) = placed.get(&(i, level)) {
+            tr.at(at, "0");
+            tr.at(at, "1");
+        }
+        tr.at(gone, tr.last());
         tr.at(gone + 0.4, "0");
         tr.attr("opacity", dur, false)
     });
@@ -330,10 +357,16 @@ pub fn render(s: &Scene, speed: f64, order: &[usize]) -> String {
 
     let mut boxes = String::new();
     for (level, track) in loads.iter().enumerate().skip(1) {
+        // a whole container, or just the slab that lifts a stack one level
+        let z = if layers {
+            s.block_height(level) - base_of(level - 1)
+        } else {
+            s.block_height(level)
+        };
         let _ = write!(
             boxes,
             r#"<g opacity="0">{}{}</g>"#,
-            s.shape(&format!("l{level}"), level, 1.0),
+            s.shape_z(&format!("l{level}"), z, 1.0),
             track.attr("opacity", dur, true)
         );
     }

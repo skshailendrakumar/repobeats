@@ -117,6 +117,11 @@ impl Scene {
 
     /// One cell shape centred on (0,0): a square, or an isometric prism.
     pub fn shape(&self, class: &str, level: usize, scale: f64) -> String {
+        self.shape_z(class, self.block_height(level), scale)
+    }
+
+    /// Like `shape`, but with the height given in pixels (a single slab).
+    pub fn shape_z(&self, class: &str, z: f64, scale: f64) -> String {
         if self.view == ArcadeView::Flat {
             let s = SIZE * scale;
             return format!(
@@ -125,11 +130,7 @@ impl Scene {
                 -s / 2.0
             );
         }
-        let (w, h, z) = (
-            HW * 0.86 * scale,
-            HH * 0.86 * scale,
-            self.block_height(level),
-        );
+        let (w, h) = (HW * 0.86 * scale, HH * 0.86 * scale);
         let top = format!(
             "0,{:.1} {w:.1},{:.1} 0,{:.1} {:.1},{:.1}",
             -h - z,
@@ -154,6 +155,13 @@ impl Scene {
 
     /// Floor tiles plus one block per active day. `anim` returns the SMIL for a block.
     pub fn grid(&self, mut anim: impl FnMut(usize) -> String) -> String {
+        self.grid_with(false, |i, _| anim(i))
+    }
+
+    /// Floor tiles plus the blocks of every active day. With `layers` a day is drawn
+    /// as one block per level, darkest on top, so each can appear on its own;
+    /// `anim` gets the day and the level of the block it animates.
+    pub fn grid_with(&self, layers: bool, mut anim: impl FnMut(usize, usize) -> String) -> String {
         let mut out = String::new();
         for i in self.draw_order() {
             let c = &self.cells[i];
@@ -165,12 +173,15 @@ impl Scene {
                 c.date,
                 self.shape("l0", 0, 1.0)
             );
-            if c.level > 0 {
+            // days without contributions keep only their floor tile
+            let first = if layers { 1 } else { c.level.max(1) };
+            let last = c.level;
+            for level in first..=last {
                 let _ = write!(
                     out,
                     r#"<g class="blk">{}{}</g>"#,
-                    self.shape(&format!("l{}", c.level), c.level, 1.0),
-                    anim(i)
+                    self.shape(&format!("l{level}"), level, 1.0),
+                    anim(i, level)
                 );
             }
             out.push_str("</g>");

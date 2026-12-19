@@ -19,7 +19,7 @@ mod scene;
 mod snake;
 mod theme;
 
-pub use options::{ArcadeFill, ArcadeGame, ArcadeOptions, ArcadeView};
+pub use options::{ArcadeFill, ArcadeGame, ArcadeOptions, ArcadePick, ArcadeView};
 pub use theme::{ARCADE_THEMES, ArcadeTheme, find_theme as find_arcade_theme};
 
 use crate::{card::CardOptions, model::ContributionCalendar};
@@ -41,9 +41,17 @@ pub fn render_arcade(
         (ArcadeGame::Bricks, _) => bricks::render(&scene, options),
         (ArcadeGame::Crane, view) => {
             let order = crane::order(&scene, options);
+            let steps = crane::steps(&scene, options, &order);
+            let single = options.pick == ArcadePick::Single;
+            // single blocks are many short trips, so they move at a calmer pace
+            let pace = if single {
+                options.speed * 0.6
+            } else {
+                options.speed
+            };
             match view {
-                ArcadeView::Flat => crane::render(&scene, options.speed, &order),
-                ArcadeView::Iso => crane3d::render(&scene, options.speed, &order),
+                ArcadeView::Flat => crane::render(&scene, pace, &steps, single),
+                ArcadeView::Iso => crane3d::render(&scene, pace, &steps, single),
             }
         }
     }

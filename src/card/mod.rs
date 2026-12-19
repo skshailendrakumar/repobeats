@@ -24,7 +24,7 @@ pub use activity::{
     render, theme_ids as activity_theme_ids,
 };
 pub use arcade::{
-    ARCADE_THEMES, ArcadeFill, ArcadeGame, ArcadeOptions, ArcadeTheme, ArcadeView,
+    ARCADE_THEMES, ArcadeFill, ArcadeGame, ArcadeOptions, ArcadePick, ArcadeTheme, ArcadeView,
     find_arcade_theme, render_arcade,
 };
 pub use chat::{

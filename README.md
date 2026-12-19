@@ -79,6 +79,7 @@ A profile card for a README: your photo as a mosaic of cells that follows the re
 The contribution calendar of a profile played as a game: a container crane (2D or 3D), a snake or a brick breaker.
 
 <img alt="Arcade card, 3D crane" src="docs/assets/arcade-crane-3d.svg">
+
 ### [`card: chat`](docs/cards/chat.md)
 
 A chat conversation about your profile: name and picture from GitHub, up to 5 messages from each side, 16 languages, 15 themes and six message-box layouts (default, WhatsApp, iMessage, Instagram, Telegram, Messenger).
