@@ -7,6 +7,7 @@
 //! | `theme`       | One of [`super::ARCADE_THEMES`]                    | `dark`   |
 //! | `speed`       | 0.25 to 4; 0.5 is half speed                       | `1`      |
 //! | `fill`        | Crane order: `layers` or `columns`                 | `layers` |
+//! | `pick`        | Crane load: `multiple` (a whole day) or `single`   | `multiple` |
 //! | `seed`        | A whole number; changes the random order           | `7`      |
 //! | `hide_border` | No border                                          | `false`  |
 
@@ -37,6 +38,16 @@ pub enum ArcadeFill {
     Columns,
 }
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ArcadePick {
+    /// One container per day: the crane carries the whole stacked day at once.
+    #[default]
+    Multiple,
+    /// One block at a time: a day is built from single blocks stacked one by one,
+    /// and its colour gets darker with each block, like the profile calendar.
+    Single,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ArcadeOptions {
     pub game: ArcadeGame,
@@ -44,6 +55,7 @@ pub struct ArcadeOptions {
     pub theme: &'static ArcadeTheme,
     pub speed: f64,
     pub fill: ArcadeFill,
+    pub pick: ArcadePick,
     pub seed: u64,
     pub hide_border: bool,
 }
@@ -56,6 +68,7 @@ impl Default for ArcadeOptions {
             theme: ArcadeTheme::default_theme(),
             speed: 1.0,
             fill: ArcadeFill::default(),
+            pick: ArcadePick::default(),
             seed: 7,
             hide_border: false,
         }
@@ -115,6 +128,13 @@ impl ArcadeOptions {
                         _ => return Err(invalid("fill", value, "use layers or columns")),
                     };
                 }
+                "pick" => {
+                    options.pick = match lower.as_str() {
+                        "multiple" => ArcadePick::Multiple,
+                        "single" => ArcadePick::Single,
+                        _ => return Err(invalid("pick", value, "use multiple or single")),
+                    };
+                }
                 "seed" => {
                     options.seed = lower
                         .parse()
@@ -154,6 +174,7 @@ mod tests {
             ("speed=0", "0.25"),
             ("speed=NaN", "0.25"),
             ("fill=rows", "columns"),
+            ("pick=two", "single"),
             ("seed=-1", "whole"),
             ("game=snake&view=3d", "crane"),
         ] {
