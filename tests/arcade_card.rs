@@ -4,10 +4,14 @@ use repobeats::{
     model::ContributionCalendar,
 };
 
-const QUERIES: [&str; 5] = [
+const QUERIES: [&str; 9] = [
     "game=crane",
     "game=crane&view=3d",
     "game=crane&fill=columns&speed=4",
+    "game=crane&pick=multiple",
+    "game=crane&pick=single",
+    "game=crane&pick=single&view=3d",
+    "game=crane&pick=single&view=3d&fill=columns&speed=4",
     "game=snake",
     "game=bricks",
 ];
@@ -128,4 +132,55 @@ fn every_theme_is_accepted_and_the_login_is_escaped() {
         assert!(svg.contains(theme.palette.bg), "{}", theme.id);
         assert!(svg.contains("&lt;a&amp;b&gt;") && !svg.contains("<a&b>"));
     }
+}
+
+#[test]
+fn single_pick_stacks_one_block_per_level_and_ends_on_the_real_colour() {
+    // counts 1..=40 so every level of the theme shows up
+    let data = calendar(120, |i| 1 + (i % 40) as u32);
+    for view in ["flat", "3d"] {
+        let whole = draw(
+            &data,
+            &format!("game=crane&view={view}&pick=multiple"),
+            CardOptions::default(),
+        );
+        let single = draw(
+            &data,
+            &format!("game=crane&view={view}&pick=single"),
+            CardOptions::default(),
+        );
+        let blocks = |svg: &str| svg.matches("class=\"blk\"").count();
+        // one block per day when a whole day is carried, several when stacked
+        assert_eq!(blocks(&whole), 120, "{view}");
+        assert!(blocks(&single) > blocks(&whole), "{view}");
+        assert_timelines_are_valid(&single, view);
+        // the finished card is the same calendar, so the top level is the same
+        let still = |query: &str| {
+            draw(
+                &data,
+                query,
+                CardOptions {
+                    animate: false,
+                    ..CardOptions::default()
+                },
+            )
+        };
+        assert_eq!(
+            still(&format!("game=crane&view={view}&pick=single")),
+            still(&format!("game=crane&view={view}&pick=multiple")),
+            "{view}"
+        );
+    }
+}
+
+#[test]
+fn single_pick_never_carries_more_blocks_than_contributions() {
+    // one contribution a day is one block a day, whatever the level cuts say
+    let data = calendar(30, |_| 1);
+    let whole = draw(&data, "game=crane&pick=multiple", CardOptions::default());
+    let single = draw(&data, "game=crane&pick=single", CardOptions::default());
+    assert_eq!(
+        whole.matches("class=\"blk\"").count(),
+        single.matches("class=\"blk\"").count()
+    );
 }
