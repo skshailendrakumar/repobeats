@@ -1,0 +1,247 @@
+# Copy to .github/workflows/stats.yml in the repository that should show the card
+# (for a profile card that is your profile repository, USERNAME/USERNAME).
+#
+# card: stats. Stars, commits, pull requests, issues, contributions and a rank of a GitHub profile.
+# Set user. A token is required. All options go in stats_options as one query string.
+# For private contributions use a token of that user in a secret, in place of GITHUB_TOKEN.
+#
+# Every step below shows ONE option, so you can copy only the steps you need.
+# Use the release tag that has the options you use, or @main for the newest ones.
+# Embed a result in a README with:  ![Card](./FILE.svg)
+name: Stats card
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed for output_action: commit
+
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Stars, commits, pull requests, issues, contributed to, and a rank from S to C.
+      - name: Basic
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: stats
+          filename: stats-basic.svg
+          output_action: commit
+
+      # theme: one of the 75 themes of github-readme-stats (radical, tokyonight, dracula ...).
+      - name: theme
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: stats
+          theme: radical
+          filename: stats-theme.svg
+          output_action: commit
+
+      # show_icons: an icon in front of each line.
+      - name: show_icons
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: stats
+          stats_options: show_icons=true
+          filename: stats-show-icons.svg
+          output_action: commit
+
+      # hide: lines to leave out, comma separated: stars, commits, prs, issues, contribs and the
+      # optional ones.
+      - name: hide
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: stats
+          stats_options: hide=issues,contribs
+          filename: stats-hide.svg
+          output_action: commit
+
+      # show: optional lines to add: reviews, prs_merged, prs_merged_percentage,
+      # discussions_started, discussions_answered.
+      - name: show
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: stats
+          stats_options: show=reviews,prs_merged,prs_merged_percentage
+          filename: stats-show.svg
+          output_action: commit
+
+      # hide_title, hide_border and hide_rank: leave the title, border or rank circle out.
+      - name: hide_title, hide_border, hide_rank
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: stats
+          stats_options: hide_title=true&hide_border=true&hide_rank=true
+          filename: stats-hide-parts.svg
+          output_action: commit
+
+      # include_all_commits: count every commit ever. This is a search request with its own rate limit.
+      - name: include_all_commits
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: stats
+          stats_options: include_all_commits=true
+          filename: stats-all-commits.svg
+          output_action: commit
+
+      # commits_year: count the commits of one year, 2005 or later.
+      - name: commits_year
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: stats
+          stats_options: commits_year=2025
+          filename: stats-commits-year.svg
+          output_action: commit
+
+      # exclude_repo: repositories whose stars are left out, comma separated. Names are case-sensitive.
+      - name: exclude_repo
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: stats
+          stats_options: exclude_repo=old-site,playground
+          filename: stats-exclude-repo.svg
+          output_action: commit
+
+      # line_height: pixels between two lines, 1 to 200. Default 25.
+      - name: line_height
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: stats
+          stats_options: line_height=30
+          filename: stats-line-height.svg
+          output_action: commit
+
+      # card_width: width in pixels, up to 2000. The card is never narrower than its content.
+      - name: card_width
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: stats
+          stats_options: card_width=500
+          filename: stats-card-width.svg
+          output_action: commit
+
+      # text_bold: bold labels and values (true by default).
+      - name: text_bold
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: stats
+          stats_options: text_bold=false
+          filename: stats-text-bold.svg
+          output_action: commit
+
+      # border_radius: corner radius, 0 to 50. Default 4.5.
+      - name: border_radius
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: stats
+          stats_options: border_radius=15
+          filename: stats-border-radius.svg
+          output_action: commit
+
+      # custom_title: replaces the title. 60 characters at most.
+      - name: custom_title
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: stats
+          stats_options: custom_title=My GitHub numbers
+          filename: stats-custom-title.svg
+          output_action: commit
+
+      # number_format: short (1.2k, default) or long (1234). number_precision: decimals of a
+      # short number, 0 to 2.
+      - name: number_format and number_precision
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: stats
+          stats_options: number_format=short&number_precision=1
+          filename: stats-number-format.svg
+          output_action: commit
+
+      # rank_icon: default (the letter), github (the logo) or percentile (Top 12.3%).
+      - name: rank_icon
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: stats
+          stats_options: rank_icon=percentile
+          filename: stats-rank-icon.svg
+          output_action: commit
+
+      # locale: a language code. See docs/cards/locales.md.
+      - name: locale
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: stats
+          stats_options: locale=hi
+          filename: stats-locale.svg
+          output_action: commit
+
+      # title_color, ring_color, icon_color, text_color, bg_color and border_color are hex codes.
+      # The ring follows the title color when ring_color is not set.
+      - name: colors
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: stats
+          stats_options: show_icons=true&title_color=ff79c6&ring_color=bd93f9&icon_color=8be9fd&text_color=f8f8f2&bg_color=282a36&border_color=6272a4
+          filename: stats-colors.svg
+          output_action: commit
+
+      # bg_color also takes a gradient: angle,hex,hex[,hex[,hex]].
+      - name: bg_color gradient
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: stats
+          stats_options: bg_color=35,4158d0,c850c0,ffcc70&title_color=ffffff&text_color=ffffff&icon_color=ffffff&ring_color=ffffff
+          filename: stats-gradient.svg
+          output_action: commit
+
+      # animate: false writes a static card.
+      - name: animate false
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: stats
+          animate: false
+          filename: stats-static.svg
+          output_action: commit
