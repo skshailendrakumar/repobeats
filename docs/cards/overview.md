@@ -15,6 +15,8 @@ Stars, forks, open issues, watchers, license, main language, last push, latest r
 
 ## Usage
 
+A workflow with every option of this card, one step each, is in [examples/overview.yml](../../examples/overview.yml). Copy the steps you need.
+
 ```yaml
 - uses: spatelpatidar/repobeats@v0.3.0
   with:
