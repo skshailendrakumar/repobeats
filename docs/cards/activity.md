@@ -20,6 +20,8 @@
 
 ## Usage
 
+A workflow with every option of this card, one step each, is in [examples/activity.yml](../../examples/activity.yml). Copy the steps you need.
+
 ```yaml
 - uses: spatelpatidar/repobeats@v0.3.0
   with:
