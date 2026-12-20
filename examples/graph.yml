@@ -1,0 +1,268 @@
+# Copy to .github/workflows/graph.yml in the repository that should show the card
+# (for a profile card that is your profile repository, USERNAME/USERNAME).
+#
+# card: graph. The contribution graph of a GitHub profile, one point per day. Set user and
+# leave repo out. A token is required (GitHub's GraphQL API refuses anonymous requests).
+# All options go in graph_options as one query string, joined with &.
+#
+# Every step below shows ONE option, so you can copy only the steps you need.
+# Use the release tag that has the options you use, or @main for the newest ones.
+# Embed a result in a README with:  ![Card](./FILE.svg)
+name: Graph card
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed for output_action: commit
+
+jobs:
+  graph:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The contribution graph of the last 31 days.
+      - name: Basic
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: graph
+          filename: graph-basic.svg
+          output_action: commit
+
+      # theme: the graph has its own themes (github, github-light, github-dark, gruvbox, gotham,
+      # radical, react, monokai, synthwave-84, tokyo-day, nightowl ...).
+      - name: theme
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: graph
+          theme: radical
+          filename: graph-theme.svg
+          output_action: commit
+
+      # days: whole number, 1 to 365, ending today (UTC). Default 31.
+      - name: days
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: graph
+          graph_options: days=90
+          filename: graph-days.svg
+          output_action: commit
+
+      # from and to: YYYY-MM-DD, inclusive, both required. They replace days and must
+      # fall inside the last 365 days, so update these dates when they get old.
+      - name: from and to
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: graph
+          graph_options: from=2026-11-01&to=2026-11-30
+          filename: graph-range.svg
+          output_action: commit
+
+      # area: fill under the line.
+      - name: area
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: graph
+          graph_options: area=true
+          filename: graph-area.svg
+          output_action: commit
+
+      # grid: grid lines (true by default). The zero line stays.
+      - name: grid
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: graph
+          graph_options: grid=false
+          filename: graph-grid.svg
+          output_action: commit
+
+      # smooth: curved line (true by default). false gives straight segments.
+      - name: smooth
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: graph
+          graph_options: smooth=false
+          filename: graph-smooth.svg
+          output_action: commit
+
+      # hide_title: remove the title row.
+      - name: hide_title
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: graph
+          graph_options: hide_title=true
+          filename: graph-hide-title.svg
+          output_action: commit
+
+      # custom_title: up to 64 characters.
+      - name: custom_title
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: graph
+          graph_options: custom_title=My year in commits
+          filename: graph-custom-title.svg
+          output_action: commit
+
+      # labels: how days are written under the x axis. auto (day of the month, default),
+      # date (Nov 9), number, sideways or none.
+      - name: labels date
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: graph
+          graph_options: days=14&labels=date
+          filename: graph-labels-date.svg
+          output_action: commit
+
+      # labels=sideways writes the dates sideways, which suits a longer range.
+      - name: labels sideways
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: graph
+          graph_options: days=31&labels=sideways
+          filename: graph-labels-sideways.svg
+          output_action: commit
+
+      # labels=none removes the labels.
+      - name: labels none
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: graph
+          graph_options: labels=none
+          filename: graph-labels-none.svg
+          output_action: commit
+
+      # hide_axis_titles: remove the Days and Contributions axis titles.
+      - name: hide_axis_titles
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: graph
+          graph_options: hide_axis_titles=true
+          filename: graph-hide-axis.svg
+          output_action: commit
+
+      # hide_summary: remove the summary row at the top right.
+      - name: hide_summary
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: graph
+          graph_options: hide_summary=true
+          filename: graph-hide-summary.svg
+          output_action: commit
+
+      # hide_border: no border.
+      - name: hide_border
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: graph
+          graph_options: hide_border=true
+          filename: graph-hide-border.svg
+          output_action: commit
+
+      # radius: corner radius, 0 to 16.
+      - name: radius
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: graph
+          graph_options: radius=12
+          filename: graph-radius.svg
+          output_action: commit
+
+      # height: 200 to 600 pixels. The width follows size.
+      - name: height
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: graph
+          graph_options: height=300
+          filename: graph-height.svg
+          output_action: commit
+
+      # size: small, medium or large. It sets the width.
+      - name: size
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: graph
+          size: large
+          filename: graph-size.svg
+          output_action: commit
+
+      # bg_color: a hex code, transparent, or a gradient angle,hex,hex[,hex[,hex]].
+      - name: bg_color gradient
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: graph
+          graph_options: bg_color=35,4158d0,c850c0&color=ffffff&title_color=ffffff
+          filename: graph-bg-gradient.svg
+          output_action: commit
+
+      # border_color, color (the text), title_color, line, point and area_color are hex codes.
+      - name: per-part colors
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: graph
+          graph_options: area=true&bg_color=282a36&border_color=6272a4&color=f8f8f2&title_color=ff79c6&line=ff79c6&point=ffb86c&area_color=bd93f9
+          filename: graph-colors.svg
+          output_action: commit
+
+      # locale: language of the title, axes, summary and dates. 64 languages.
+      - name: locale
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: graph
+          graph_options: locale=hi
+          filename: graph-locale.svg
+          output_action: commit
+
+      # animate: false writes a static card.
+      - name: animate false
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: graph
+          animate: false
+          filename: graph-static.svg
+          output_action: commit
