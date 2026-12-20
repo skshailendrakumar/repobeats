@@ -4,3 +4,4 @@
 *.log
 API_ENDPOINTS.md
 .github/unwanted/
+/tools/
