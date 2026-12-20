@@ -12,6 +12,8 @@
 
 ## Usage
 
+A workflow with every option of this card, one step each, is in [examples/trophy.yml](../../examples/trophy.yml). Copy the steps you need.
+
 ```yaml
 - uses: spatelpatidar/repobeats@main
   with:
@@ -34,12 +36,6 @@ A token is always needed.
 ```bash
 REPOBEATS_TOKEN=ghp_xxx cargo run --features server --bin repobeats-server
 # open http://localhost:5100/trophy
-```
-
-Without a token, draw a sample from made-up data:
-
-```bash
-cargo run --example trophy_preview -- "theme=onedark&column=4" > trophy.svg
 ```
 
 ## Options
