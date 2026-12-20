@@ -1,0 +1,168 @@
+# Copy to .github/workflows/hero.yml in the repository that should show the card
+# (for a profile card that is your profile repository, USERNAME/USERNAME).
+#
+# card: hero. The first card of a profile README: photo mosaic, name banner, bio and city.
+# Set user. All options go in hero_options as one query string, joined with &.
+#
+# Every step below shows ONE option, so you can copy only the steps you need.
+# Use the release tag that has the options you use, or @main for the newest ones.
+# Embed a result in a README with:  ![Card](./FILE.svg)
+name: Hero card
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed for output_action: commit
+
+jobs:
+  hero:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Your photo as a mosaic, your name as a dot-matrix banner, your bio and your city, all
+      # read from your GitHub profile. A token is optional for a public profile.
+      - name: Basic
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: hero
+          filename: hero-basic.svg
+          output_action: commit
+
+      # theme: ember (default), matrix, ice, violet or mono.
+      - name: theme
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: hero
+          theme: ice
+          filename: hero-theme.svg
+          output_action: commit
+
+      # accent: a hex color that replaces the theme's accent.
+      - name: accent
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: hero
+          hero_options: accent=ff4d8d
+          filename: hero-accent.svg
+          output_action: commit
+
+      # name: the text of the banner. Up to 24 characters, drawn in capitals.
+      - name: name
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: hero
+          hero_options: name=Shailendra Patel
+          filename: hero-name.svg
+          output_action: commit
+
+      # description: the line under the banner. Up to two lines of 60 characters.
+      - name: description
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: hero
+          hero_options: description=Rust and backend engineer
+          filename: hero-description.svg
+          output_action: commit
+
+      # location: the city. The default is the profile location.
+      - name: location
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: hero
+          hero_options: location=Indore, India
+          filename: hero-location.svg
+          output_action: commit
+
+      # portrait_color: theme (default, the tones of the theme) or original (the real colors
+      # of the photo).
+      - name: portrait_color original
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: hero
+          hero_options: portrait_color=original
+          filename: hero-portrait-original.svg
+          output_action: commit
+
+      # cells: cells per side of the portrait, 12 to 64. More cells show more detail. Default 36.
+      - name: cells
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: hero
+          hero_options: cells=48
+          filename: hero-cells.svg
+          output_action: commit
+
+      # hide_portrait: draw the banner only.
+      - name: hide_portrait
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: hero
+          hero_options: hide_portrait=true
+          filename: hero-hide-portrait.svg
+          output_action: commit
+
+      # hide_border: no border.
+      - name: hide_border
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: hero
+          hero_options: hide_border=true
+          filename: hero-hide-border.svg
+          output_action: commit
+
+      # hero_image: a PNG, JPEG, GIF or WebP file of this repository, used in place of the
+      # profile photo. Check the repository out first (the checkout step above).
+      - name: hero_image
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: hero
+          hero_image: assets/me.png
+          filename: hero-own-image.svg
+          output_action: commit
+
+      # size scales the card: small, medium or large.
+      - name: size
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: hero
+          size: large
+          filename: hero-size.svg
+          output_action: commit
+
+      # animate: false draws the card without the entrance animation.
+      - name: animate false
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: hero
+          animate: false
+          filename: hero-static.svg
+          output_action: commit
