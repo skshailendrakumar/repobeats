@@ -40,4 +40,4 @@ Every input of the Action. The same options exist on the command line (see [Loca
 - `output_action: none` leaves the file in the workspace for later steps.
 - `output_action: commit` commits and pushes it to the checked-out branch. The job needs `permissions: contents: write`.
 
-A complete workflow with a schedule is in [`examples/repobeats.yml`](../examples/repobeats.yml).
+A complete workflow with a schedule is in [`examples/repobeats.yml`](../examples/repobeats.yml). Every card also has its own workflow with all its options, one step each: see [`examples/`](../examples/README.md).

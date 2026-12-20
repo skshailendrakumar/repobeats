@@ -12,6 +12,8 @@ Up to 10 contributors for the period, each with a bar and their share of the tot
 
 ## Usage
 
+A workflow with every option of this card, one step each, is in [examples/contributors.yml](../../examples/contributors.yml). Copy the steps you need.
+
 ```yaml
 - uses: spatelpatidar/repobeats@v0.3.0
   with:

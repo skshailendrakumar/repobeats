@@ -9,11 +9,13 @@
   <img alt="Contribution graph card" src="../assets/graph-light.svg">
 </picture>
 
-<sub>Illustrative sample drawn from made-up data (see `examples/graph_preview.rs`), not a real profile.</sub>
+<sub>Illustrative sample drawn from made-up data, not a real profile.</sub>
 
 One point is one day. Its value is the number on that day of the user's contribution calendar (commits, issues, pull requests and reviews, the same numbers as the green squares on the profile). It needs only a username, not a repository.
 
 ## Usage
+
+A workflow with every option of this card, one step each, is in [examples/graph.yml](../../examples/graph.yml). Copy the steps you need.
 
 Set `user` and put the options in `graph_options` as a query string. A token is required, see [Tokens](../tokens.md).
 

@@ -1,0 +1,155 @@
+# Copy to .github/workflows/pin.yml in the repository that should show the card
+# (for a profile card that is your profile repository, USERNAME/USERNAME).
+#
+# card: pin. One repository with its description, language, stars and forks.
+# All options go in pin_options as one query string, joined with &.
+#
+# Every step below shows ONE option, so you can copy only the steps you need.
+# Use the release tag that has the options you use, or @main for the newest ones.
+# Embed a result in a README with:  ![Card](./FILE.svg)
+name: Pin card
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed for output_action: commit
+
+jobs:
+  pin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # One repository: name, description, main language, stars and forks. Set repo (owner/name).
+      # No token is needed for a public repository, but without one GitHub allows 60 requests an hour.
+      - name: Basic
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: pin
+          filename: pin-basic.svg
+          output_action: commit
+
+      # theme: one of the 75 themes of github-readme-stats (radical, tokyonight, dracula ...).
+      - name: theme
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: pin
+          theme: radical
+          filename: pin-theme.svg
+          output_action: commit
+
+      # show_owner: show owner/name as the title.
+      - name: show_owner
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: pin
+          pin_options: show_owner=true
+          filename: pin-show-owner.svg
+          output_action: commit
+
+      # hide_border: leave the border out.
+      - name: hide_border
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: pin
+          pin_options: hide_border=true
+          filename: pin-hide-border.svg
+          output_action: commit
+
+      # description_lines_count: lines of description, 1 to 3.
+      - name: description_lines_count
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: pin
+          pin_options: description_lines_count=2
+          filename: pin-lines.svg
+          output_action: commit
+
+      # card_height: height in pixels, 100 to 1000. Extra height opens up above the footer.
+      - name: card_height
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: pin
+          pin_options: card_height=160
+          filename: pin-height.svg
+          output_action: commit
+
+      # border_radius: corner radius. Default 4.5.
+      - name: border_radius
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: pin
+          pin_options: border_radius=15
+          filename: pin-radius.svg
+          output_action: commit
+
+      # locale: translates the Template and Archived badges and the screen reader labels.
+      - name: locale
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: pin
+          pin_options: locale=hi
+          filename: pin-locale.svg
+          output_action: commit
+
+      # title_color, icon_color, text_color, bg_color and border_color are hex codes.
+      - name: colors
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: pin
+          pin_options: title_color=ff79c6&icon_color=8be9fd&text_color=f8f8f2&bg_color=282a36&border_color=6272a4
+          filename: pin-colors.svg
+          output_action: commit
+
+      # bg_color also takes a gradient: angle,hex,hex[,hex[,hex]].
+      - name: bg_color gradient
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: pin
+          pin_options: bg_color=35,4158d0,c850c0,ffcc70&title_color=ffffff&text_color=ffffff&icon_color=ffffff
+          filename: pin-gradient.svg
+          output_action: commit
+
+      # Any public repository works: set repo to owner/name.
+      - name: A repository of someone else
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: spatelpatidar/repobeats
+          card: pin
+          pin_options: show_owner=true
+          filename: pin-other-repo.svg
+          output_action: commit
+
+      # animate: false writes a static card.
+      - name: animate false
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: pin
+          animate: false
+          filename: pin-static.svg
+          output_action: commit

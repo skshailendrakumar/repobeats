@@ -1,0 +1,285 @@
+# Copy to .github/workflows/chat.yml in the repository that should show the card
+# (for a profile card that is your profile repository, USERNAME/USERNAME).
+#
+# card: chat. A chat conversation about a GitHub profile, in the look of WhatsApp, iMessage,
+# Instagram, Telegram or Messenger. Set user. All options go in chat_options as one query
+# string joined with &. The card needs a release that has it, so use @main until then.
+#
+# Every step below shows ONE option, so you can copy only the steps you need.
+# Use the release tag that has the options you use, or @main for the newest ones.
+# Embed a result in a README with:  ![Card](./FILE.svg)
+name: Chat card
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed for output_action: commit
+
+jobs:
+  chat:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # A chat about your profile. The name and picture come from GitHub and the conversation is
+      # made from your bio, repositories, stars, followers and languages. A token is not required
+      # for a public profile. The card loops: typing dots, then each message.
+      - name: Basic
+        uses: spatelpatidar/repobeats@v0
+        with:
+          user: ${{ github.repository_owner }}
+          card: chat
+          filename: chat-basic.svg
+          output_action: commit
+
+      # layout: default, whatsapp, imessage, instagram, telegram or messenger. Aliases: wa,
+      # ios/messages/sms, ig/insta, tg, fb/facebook, repobeats.
+      - name: layout whatsapp
+        uses: spatelpatidar/repobeats@v0
+        with:
+          user: ${{ github.repository_owner }}
+          card: chat
+          chat_options: layout=whatsapp
+          filename: chat-whatsapp.svg
+          output_action: commit
+
+      # layout=imessage.
+      - name: layout imessage
+        uses: spatelpatidar/repobeats@v0
+        with:
+          user: ${{ github.repository_owner }}
+          card: chat
+          chat_options: layout=imessage
+          filename: chat-imessage.svg
+          output_action: commit
+
+      # layout=instagram.
+      - name: layout instagram
+        uses: spatelpatidar/repobeats@v0
+        with:
+          user: ${{ github.repository_owner }}
+          card: chat
+          chat_options: layout=instagram
+          filename: chat-instagram.svg
+          output_action: commit
+
+      # layout=telegram.
+      - name: layout telegram
+        uses: spatelpatidar/repobeats@v0
+        with:
+          user: ${{ github.repository_owner }}
+          card: chat
+          chat_options: layout=telegram
+          filename: chat-telegram.svg
+          output_action: commit
+
+      # layout=messenger.
+      - name: layout messenger
+        uses: spatelpatidar/repobeats@v0
+        with:
+          user: ${{ github.repository_owner }}
+          card: chat
+          chat_options: layout=messenger
+          filename: chat-messenger.svg
+          output_action: commit
+
+      # theme as an action input. dark and light use the native colors of the layout. Others:
+      # dracula, nord, tokyo-night, github-dimmed, solarized-light, sunset, emerald, ultraviolet,
+      # neon-nights, aurora, radical, mono, rose.
+      - name: theme (action input)
+        uses: spatelpatidar/repobeats@v0
+        with:
+          user: ${{ github.repository_owner }}
+          card: chat
+          theme: emerald
+          chat_options: layout=whatsapp
+          filename: chat-theme-input.svg
+          output_action: commit
+
+      # theme in chat_options wins over the theme input.
+      - name: theme (in chat_options)
+        uses: spatelpatidar/repobeats@v0
+        with:
+          user: ${{ github.repository_owner }}
+          card: chat
+          chat_options: layout=imessage&theme=dracula
+          filename: chat-theme-option.svg
+          output_action: commit
+
+      # locale: en, hi, te, es, fr, de, pt-br, it, nl, id, tr, ru, ar, ja, cn or kr. It translates the
+      # status, the label, the input hint and the generated conversation.
+      - name: locale
+        uses: spatelpatidar/repobeats@v0
+        with:
+          user: ${{ github.repository_owner }}
+          card: chat
+          chat_options: locale=hi
+          filename: chat-locale-hi.svg
+          output_action: commit
+
+      # locale=ar is drawn right to left.
+      - name: locale right to left
+        uses: spatelpatidar/repobeats@v0
+        with:
+          user: ${{ github.repository_owner }}
+          card: chat
+          chat_options: layout=whatsapp&locale=ar
+          filename: chat-locale-ar.svg
+          output_action: commit
+
+      # name, status and label override the texts from GitHub and the locale.
+      - name: name, status and label
+        uses: spatelpatidar/repobeats@v0
+        with:
+          user: ${{ github.repository_owner }}
+          card: chat
+          chat_options: name=Mona Octocat&status=online, usually replies in a commit&label=HELLO
+          filename: chat-name.svg
+          output_action: commit
+
+      # avatar: github (default), none, or an https:// image URL.
+      - name: avatar none
+        uses: spatelpatidar/repobeats@v0
+        with:
+          user: ${{ github.repository_owner }}
+          card: chat
+          chat_options: avatar=none
+          filename: chat-avatar-none.svg
+          output_action: commit
+
+      # avatar=https://... uses another image: PNG, JPEG, GIF or WebP, up to 2 MB.
+      # The URL must be public. It works in the Action, but not on the server.
+      - name: avatar url
+        uses: spatelpatidar/repobeats@v0
+        with:
+          user: ${{ github.repository_owner }}
+          card: chat
+          chat_options: avatar=https://avatars.githubusercontent.com/u/583231
+          filename: chat-avatar-url.svg
+          output_action: commit
+
+      # chat_messages: your own conversation, one message per line. A line that starts with <
+      # is the visitor (left), one that starts with > is you (right). The first 5 of each side
+      # are used, each cut at 220 characters.
+      - name: chat_messages
+        uses: spatelpatidar/repobeats@v0
+        with:
+          user: ${{ github.repository_owner }}
+          card: chat
+          chat_messages: |
+            < Hi! What do you build?
+            > Rust tools and GitHub Actions.
+            < Anything open source?
+            > Everything, come say hi.
+          chat_options: layout=imessage
+          filename: chat-messages-inline.svg
+          output_action: commit
+
+      # messages in chat_options beats chat_messages and chat_file. Use %0A for a new line.
+      - name: messages in chat_options
+        uses: spatelpatidar/repobeats@v0
+        with:
+          user: ${{ github.repository_owner }}
+          card: chat
+          chat_options: messages=< Hi!%0A> Hello!%0A< Open source?%0A> Yes, all of it.
+          filename: chat-messages-option.svg
+          output_action: commit
+
+      # chat_file: a JSON file in this repository, read after actions/checkout. Every key is
+      # optional. locales.<id> overrides the same keys when locale matches, so one file serves
+      # several cards. For example chat.json:
+      # {"name": "Mona", "messages": "< Hi!\n> Hello!",
+      #  "locales": {"hi": {"messages": "< नमस्ते!\n> नमस्कार!"}}}
+      - name: chat_file
+        uses: spatelpatidar/repobeats@v0
+        with:
+          user: ${{ github.repository_owner }}
+          card: chat
+          chat_file: chat.json
+          chat_options: layout=telegram&locale=hi
+          filename: chat-messages-file.svg
+          output_action: commit
+
+      # show_time: times under the bubbles (WhatsApp, Telegram) or in them. true by default.
+      - name: show_time
+        uses: spatelpatidar/repobeats@v0
+        with:
+          user: ${{ github.repository_owner }}
+          card: chat
+          chat_options: layout=whatsapp&show_time=false
+          filename: chat-show-time.svg
+          output_action: commit
+
+      # time: the first time shown. Default 9:41.
+      - name: time
+        uses: spatelpatidar/repobeats@v0
+        with:
+          user: ${{ github.repository_owner }}
+          card: chat
+          chat_options: layout=whatsapp&time=10:30
+          filename: chat-time.svg
+          output_action: commit
+
+      # show_input: the message input bar at the bottom. The default depends on the layout.
+      - name: show_input
+        uses: spatelpatidar/repobeats@v0
+        with:
+          user: ${{ github.repository_owner }}
+          card: chat
+          chat_options: show_input=false
+          filename: chat-show-input.svg
+          output_action: commit
+
+      # hide_border: no border around the card.
+      - name: hide_border
+        uses: spatelpatidar/repobeats@v0
+        with:
+          user: ${{ github.repository_owner }}
+          card: chat
+          chat_options: hide_border=true
+          filename: chat-hide-border.svg
+          output_action: commit
+
+      # width: 480 to 1600. The default is 1280. The height follows the content.
+      - name: width
+        uses: spatelpatidar/repobeats@v0
+        with:
+          user: ${{ github.repository_owner }}
+          card: chat
+          chat_options: width=800
+          filename: chat-width.svg
+          output_action: commit
+
+      # border_radius: corner radius of the card. The default depends on the layout.
+      - name: border_radius
+        uses: spatelpatidar/repobeats@v0
+        with:
+          user: ${{ github.repository_owner }}
+          card: chat
+          chat_options: border_radius=24
+          filename: chat-radius.svg
+          output_action: commit
+
+      # bg_color, header_color, text_color, sent_color, sent_text_color, recv_color and
+      # accent_color are hex colors without #.
+      - name: colors
+        uses: spatelpatidar/repobeats@v0
+        with:
+          user: ${{ github.repository_owner }}
+          card: chat
+          chat_options: layout=default&bg_color=282a36&header_color=44475a&text_color=f8f8f2&sent_color=bd93f9&sent_text_color=282a36&recv_color=44475a&accent_color=ff79c6
+          filename: chat-colors.svg
+          output_action: commit
+
+      # animate: false gives a still card with all messages shown. A viewer with reduced motion
+      # also gets the still card.
+      - name: animate false
+        uses: spatelpatidar/repobeats@v0
+        with:
+          user: ${{ github.repository_owner }}
+          card: chat
+          animate: false
+          filename: chat-static.svg
+          output_action: commit

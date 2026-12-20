@@ -12,6 +12,8 @@ A day counts when it has at least one contribution (the same numbers as the gree
 
 ## Usage
 
+A workflow with every option of this card, one step each, is in [examples/streak.yml](../../examples/streak.yml). Copy the steps you need.
+
 Set `user` and put the options in `streak_options` as a query string. A token is required, see [Tokens](../tokens.md).
 
 ```yaml

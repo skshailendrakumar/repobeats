@@ -1,0 +1,186 @@
+# Copy to .github/workflows/contributors.yml in the repository that should show the card
+# (for a profile card that is your profile repository, USERNAME/USERNAME).
+#
+# card: contributors. Up to 10 contributors for the period, each with a bar and a share.
+# It reads a repository, so set repo (owner/name). A token is advised on busy repositories.
+#
+# Every step below shows ONE option, so you can copy only the steps you need.
+# Use the release tag that has the options you use, or @main for the newest ones.
+# Embed a result in a README with:  ![Card](./FILE.svg)
+name: Contributors card
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed for output_action: commit
+
+jobs:
+  contributors:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The card with all defaults: theme light, 30 days, medium size.
+      - name: Basic
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: contributors
+          filename: contributors-basic.svg
+          output_action: commit
+
+      # period: days to read. 7, 14, 30 (default), 90, 180 or 365. Here one week.
+      - name: period 7
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: contributors
+          period: 7
+          filename: contributors-period-7.svg
+          output_action: commit
+
+      # period: days to read. 7, 14, 30 (default), 90, 180 or 365. Here three months.
+      - name: period 90
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: contributors
+          period: 90
+          filename: contributors-period-90.svg
+          output_action: commit
+
+      # period: days to read. 7, 14, 30 (default), 90, 180 or 365. Here one year.
+      - name: period 365
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: contributors
+          period: 365
+          filename: contributors-period-365.svg
+          output_action: commit
+
+      # theme: one of the 19 built-in themes (light, dark, github-dimmed, dracula, nord,
+      # tokyo-night, solarized-light, aurora, neon-nights, sunset, emerald, ultraviolet,
+      # cyber-lime, crimson, gold-rush, bubblegum, mint-fresh, sky-pop, citrus).
+      - name: theme
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: contributors
+          theme: dracula
+          filename: contributors-theme-dracula.svg
+          output_action: commit
+
+      # colors: your own palette instead of a theme. 4 or 5 hex codes, comma separated:
+      # background, primary, secondary, text and an optional tertiary.
+      # Quote the value, because YAML reads a # as a comment (or leave the # out).
+      - name: colors
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: contributors
+          colors: 0b1020,ff4d8d,4dd2ff,eef1ff,ffd166
+          filename: contributors-colors.svg
+          output_action: commit
+
+      # size: card width. small (610px), medium (814px, default) or large (1221px).
+      - name: size small
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: contributors
+          theme: dark
+          size: small
+          filename: contributors-size-small.svg
+          output_action: commit
+
+      # size: large is 1221px wide.
+      - name: size large
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: contributors
+          theme: dark
+          size: large
+          filename: contributors-size-large.svg
+          output_action: commit
+
+      # animate: false writes a static card, without the animation.
+      - name: animate false
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: contributors
+          animate: false
+          filename: contributors-static.svg
+          output_action: commit
+
+      # style_options: a query string that colors single parts. bg_color takes a hex code,
+      # transparent, or a gradient angle,hex,hex.
+      - name: "style_options: gradient background"
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: contributors
+          style_options: bg_color=35,4158d0,c850c0&title_color=ffffff
+          filename: contributors-style-gradient.svg
+          output_action: commit
+
+      # style_options: every part has its own color: bg_color, border_color, panel_color,
+      # title_color, text_color, muted_color, primary_color, secondary_color, tertiary_color.
+      - name: "style_options: part colors"
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: contributors
+          style_options: bg_color=0d1117&border_color=30363d&panel_color=161b22&title_color=ff7b72&text_color=c9d1d9&muted_color=8b949e&primary_color=ff0066&secondary_color=4dd2ff&tertiary_color=ffd166
+          filename: contributors-style-parts.svg
+          output_action: commit
+
+      # bg_color=transparent draws no background, so the page shows through.
+      - name: "style_options: transparent"
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: contributors
+          style_options: bg_color=transparent&title_color=ffffff&text_color=ffffff
+          filename: contributors-style-transparent.svg
+          output_action: commit
+
+      # locale: translates the labels. Add it to style_options. 64 languages, such as hi,
+      # es, fr, de, pt-br, ja, ar. Numbers and names stay as they are.
+      - name: locale
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: contributors
+          style_options: locale=hi
+          filename: contributors-locale-hi.svg
+          output_action: commit
+
+      # max_pages: API pages (100 items each) read per list. Raise it for a very busy
+      # repository when the step reports a pagination error. Default 50.
+      - name: max_pages
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: contributors
+          max_pages: 100
+          filename: contributors-max-pages.svg
+          output_action: commit

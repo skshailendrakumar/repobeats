@@ -1,0 +1,268 @@
+# Copy to .github/workflows/languages.yml in the repository that should show the card
+# (for a profile card that is your profile repository, USERNAME/USERNAME).
+#
+# card: languages. The languages of one repository, or of all repositories of a user, by
+# bytes of code. All options go in languages_options as one query string, joined with &.
+#
+# Every step below shows ONE option, so you can copy only the steps you need.
+# Use the release tag that has the options you use, or @main for the newest ones.
+# Embed a result in a README with:  ![Card](./FILE.svg)
+name: Languages card
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed for output_action: commit
+
+jobs:
+  languages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Repository mode: set repo (owner/name). The languages of that repository.
+      - name: One repository
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: languages
+          filename: languages-repo.svg
+          output_action: commit
+
+      # Profile mode: set user and leave repo out. The languages of all repositories the user
+      # owns, forks left out. This needs a token that can read the user's repositories.
+      - name: Whole profile
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: languages
+          filename: languages-profile.svg
+          output_action: commit
+
+      # theme: the card has its own themes, the list of github-readme-stats (radical,
+      # tokyonight, dracula, gruvbox, shadow-red ...).
+      - name: theme
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: languages
+          theme: tokyonight
+          filename: languages-theme.svg
+          output_action: commit
+
+      # layout: normal (default, also list), compact (also bar), donut, donut-vertical or pie.
+      # compact is one stacked bar with the languages in two columns.
+      - name: layout compact
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: languages
+          languages_options: layout=compact
+          filename: languages-layout-compact.svg
+          output_action: commit
+
+      # layout=donut: a ring on the right, the languages on the left.
+      - name: layout donut
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: languages
+          languages_options: layout=donut
+          filename: languages-layout-donut.svg
+          output_action: commit
+
+      # layout=donut-vertical: a ring on top, the languages under it.
+      - name: layout donut-vertical
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: languages
+          languages_options: layout=donut-vertical
+          filename: languages-layout-donut-vertical.svg
+          output_action: commit
+
+      # layout=pie: a pie on top, the languages under it.
+      - name: layout pie
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: languages
+          languages_options: layout=pie
+          filename: languages-layout-pie.svg
+          output_action: commit
+
+      # langs_count: languages shown, 1 to 20. The default depends on the layout.
+      - name: langs_count
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: languages
+          languages_options: layout=compact&langs_count=10
+          filename: languages-langs-count.svg
+          output_action: commit
+
+      # hide: languages to leave out, comma separated.
+      - name: hide
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: languages
+          languages_options: hide=html,css,makefile
+          filename: languages-hide.svg
+          output_action: commit
+
+      # hide_progress: the compact layout without the bar and without percentages.
+      - name: hide_progress
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: languages
+          languages_options: layout=compact&hide_progress=true
+          filename: languages-hide-progress.svg
+          output_action: commit
+
+      # stats_format: percentages (default) or bytes.
+      - name: stats_format
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: languages
+          languages_options: stats_format=bytes
+          filename: languages-bytes.svg
+          output_action: commit
+
+      # card_width: width in pixels, 280 to 1000. The default is 300. size has no effect here.
+      - name: card_width
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: languages
+          languages_options: card_width=450
+          filename: languages-card-width.svg
+          output_action: commit
+
+      # hide_title: leave the title out.
+      - name: hide_title
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: languages
+          languages_options: hide_title=true
+          filename: languages-hide-title.svg
+          output_action: commit
+
+      # hide_border: leave the border out.
+      - name: hide_border
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: languages
+          languages_options: hide_border=true
+          filename: languages-hide-border.svg
+          output_action: commit
+
+      # border_radius: corner radius, 0 to 50. The default is 4.5.
+      - name: border_radius
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: languages
+          languages_options: border_radius=20
+          filename: languages-border-radius.svg
+          output_action: commit
+
+      # custom_title: replaces the title.
+      - name: custom_title
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: languages
+          languages_options: custom_title=My top languages
+          filename: languages-custom-title.svg
+          output_action: commit
+
+      # title_color, text_color and border_color: hex colors that replace the theme's.
+      - name: title_color, text_color, border_color
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: languages
+          languages_options: title_color=ff79c6&text_color=f8f8f2&border_color=6272a4&bg_color=282a36
+          filename: languages-colors.svg
+          output_action: commit
+
+      # bg_color: a hex color, transparent, or a gradient angle,hex,hex[,hex[,hex]].
+      - name: bg_color gradient
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: languages
+          languages_options: bg_color=35,4158d0,c850c0&title_color=ffffff&text_color=ffffff
+          filename: languages-gradient.svg
+          output_action: commit
+
+      # locale: translates the title and the no-data line. 64 languages.
+      - name: locale
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: languages
+          languages_options: locale=hi
+          filename: languages-locale.svg
+          output_action: commit
+
+      # exclude_repo: repositories to skip, comma separated. Profile mode only.
+      - name: exclude_repo (profile)
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: languages
+          languages_options: exclude_repo=old-site,playground
+          filename: languages-exclude-repo.svg
+          output_action: commit
+
+      # size_weight and count_weight: how languages are ranked in profile mode, as
+      # bytes^size_weight * repos^count_weight. 1 and 0 rank by code size (default),
+      # 0 and 1 rank by the number of repositories.
+      - name: size_weight and count_weight (profile)
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: languages
+          languages_options: size_weight=0&count_weight=1
+          filename: languages-size-weight.svg
+          output_action: commit
+
+      # animate: false writes a static card.
+      - name: animate false
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          card: languages
+          animate: false
+          filename: languages-static.svg
+          output_action: commit

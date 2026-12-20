@@ -21,6 +21,8 @@ The **rank** is the percentile from the github-readme-stats formula: commits, pu
 
 ## Usage
 
+A workflow with every option of this card, one step each, is in [examples/stats.yml](../../examples/stats.yml). Copy the steps you need.
+
 Set `user` and put the options in `stats_options` as a query string. A token is required, see [Tokens](../tokens.md).
 
 ```yaml

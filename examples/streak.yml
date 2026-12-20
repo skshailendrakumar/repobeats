@@ -1,0 +1,201 @@
+# Copy to .github/workflows/streak.yml in the repository that should show the card
+# (for a profile card that is your profile repository, USERNAME/USERNAME).
+#
+# card: streak. Total contributions, current streak and longest streak of a GitHub profile.
+# Set user. A token is required. All options go in streak_options as one query string.
+# For private contributions use a token of that user in a secret, in place of GITHUB_TOKEN.
+#
+# Every step below shows ONE option, so you can copy only the steps you need.
+# Use the release tag that has the options you use, or @main for the newest ones.
+# Embed a result in a README with:  ![Card](./FILE.svg)
+name: Streak card
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed for output_action: commit
+
+jobs:
+  streak:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Total contributions, current streak and longest streak.
+      - name: Basic
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: streak
+          filename: streak-basic.svg
+          output_action: commit
+
+      # theme: one of the 167 themes of github-readme-streak-stats (radical, tokyonight, dracula ...).
+      - name: theme
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: streak
+          theme: radical
+          filename: streak-theme.svg
+          output_action: commit
+
+      # mode: daily (default) or weekly. A week runs Sunday to Saturday.
+      - name: mode weekly
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: streak
+          streak_options: mode=weekly
+          filename: streak-weekly.svg
+          output_action: commit
+
+      # starting_year: count only from this year. The default is the year the account was made.
+      - name: starting_year
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: streak
+          streak_options: starting_year=2024
+          filename: streak-starting-year.svg
+          output_action: commit
+
+      # exclude_days: weekdays that do not break a streak, such as Sat,Sun. Daily mode only.
+      - name: exclude_days
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: streak
+          streak_options: exclude_days=Sat,Sun
+          filename: streak-exclude-days.svg
+          output_action: commit
+
+      # hide_total_contributions: hide the first column.
+      - name: hide_total_contributions
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: streak
+          streak_options: hide_total_contributions=true
+          filename: streak-hide-total.svg
+          output_action: commit
+
+      # hide_current_streak: hide the middle column.
+      - name: hide_current_streak
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: streak
+          streak_options: hide_current_streak=true
+          filename: streak-hide-current.svg
+          output_action: commit
+
+      # hide_longest_streak: hide the last column.
+      - name: hide_longest_streak
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: streak
+          streak_options: hide_longest_streak=true
+          filename: streak-hide-longest.svg
+          output_action: commit
+
+      # short_numbers: 1.2K instead of 1,234.
+      - name: short_numbers
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: streak
+          streak_options: short_numbers=true
+          filename: streak-short-numbers.svg
+          output_action: commit
+
+      # card_width and card_height: size in pixels. At least 100 per column, height 170 to 1000.
+      # The default is 495 x 195.
+      - name: card_width and card_height
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: streak
+          streak_options: card_width=600&card_height=220
+          filename: streak-size.svg
+          output_action: commit
+
+      # border_radius: corner radius (default 4.5). hide_border: no border.
+      - name: border_radius and hide_border
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: streak
+          streak_options: border_radius=12&hide_border=true
+          filename: streak-border.svg
+          output_action: commit
+
+      # date_format: PHP style, such as j M[, Y]. Text in [] is left out for dates of this year.
+      - name: date_format
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: streak
+          streak_options: date_format=j M[, Y]
+          filename: streak-date-format.svg
+          output_action: commit
+
+      # Colors as hex or a CSS color name: background, border, stroke, ring, fire, currStreakNum,
+      # sideNums, currStreakLabel, sideLabels, dates, excludeDaysLabel.
+      - name: colors
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: streak
+          streak_options: background=0d1117&border=30363d&stroke=30363d&ring=58a6ff&fire=ff7b72&currStreakNum=c9d1d9&sideNums=c9d1d9&currStreakLabel=58a6ff&sideLabels=8b949e&dates=8b949e&excludeDaysLabel=8b949e
+          filename: streak-colors.svg
+          output_action: commit
+
+      # background also takes a gradient: angle,hex,hex[,hex...].
+      - name: background gradient
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: streak
+          streak_options: background=45,8a2386,e94056,f27120&currStreakNum=ffffff&sideNums=ffffff&currStreakLabel=ffffff&sideLabels=ffffff&dates=ffffff&ring=ffffff&fire=ffffff
+          filename: streak-gradient.svg
+          output_action: commit
+
+      # locale: translates the card and writes dates the way the language does. 64 languages.
+      - name: locale
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: streak
+          streak_options: locale=hi
+          filename: streak-locale.svg
+          output_action: commit
+
+      # animate: false writes a static card.
+      - name: animate false
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: streak
+          animate: false
+          filename: streak-static.svg
+          output_action: commit

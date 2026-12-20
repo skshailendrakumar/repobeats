@@ -23,6 +23,8 @@ The photo is cut into a grid of cells (36 x 36 by default), one color per cell. 
 
 ## Usage
 
+A workflow with every option of this card, one step each, is in [examples/hero.yml](../../examples/hero.yml). Copy the steps you need.
+
 ```yaml
 - uses: spatelpatidar/repobeats@main
   with:
@@ -41,12 +43,6 @@ Command line:
 ```bash
 repobeats --card hero --user spatelpatidar --hero-options "theme=ice" --filename hero.svg
 repobeats --card hero --user spatelpatidar --hero-image me.png
-```
-
-Without a token or network, draw it from made-up text and a local photo:
-
-```bash
-cargo run --example hero_preview -- me.png "theme=ember&portrait_color=original" > hero.svg
 ```
 
 ## Options

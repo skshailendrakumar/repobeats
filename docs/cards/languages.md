@@ -62,6 +62,8 @@ The card has its own theme list, `LANGUAGE_THEMES` in `src/card/languages/theme.
 
 ## Usage
 
+A workflow with every option of this card, one step each, is in [examples/languages.yml](../../examples/languages.yml). Copy the steps you need.
+
 ```yaml
 # One repository
 - uses: spatelpatidar/repobeats@v0.4.6

@@ -1,0 +1,158 @@
+# Copy to .github/workflows/trophy.yml in the repository that should show the card
+# (for a profile card that is your profile repository, USERNAME/USERNAME).
+#
+# card: trophy. Ranked trophies for a GitHub profile (a port of github-profile-trophy).
+# Set user. A token is required. All options go in trophy_options as one query string.
+#
+# Every step below shows ONE option, so you can copy only the steps you need.
+# Use the release tag that has the options you use, or @main for the newest ones.
+# Embed a result in a README with:  ![Card](./FILE.svg)
+name: Trophy card
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed for output_action: commit
+
+jobs:
+  trophy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Ranked trophies: stars, commits, followers, issues, pull requests, repositories,
+      # reviews, experience, and secret ones once earned.
+      - name: Basic
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: trophy
+          filename: trophy-basic.svg
+          output_action: commit
+
+      # theme: default, dracula, flat, onedark, gruvbox, monokai, nord, discord, chalk, alduin,
+      # darkhub, juicyfresh, oldie, buddhism, radical, onestar, algolia, gitdimmed, tokyonight,
+      # matrix, apprentice, dark_dimmed, dark_lover, kimbie_dark, aura.
+      - name: theme
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: trophy
+          theme: onedark
+          filename: trophy-theme.svg
+          output_action: commit
+
+      # column: trophies per row, 1 to 100, or -1 for all in one row. Default 8.
+      - name: column
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: trophy
+          trophy_options: column=4
+          filename: trophy-column.svg
+          output_action: commit
+
+      # row: most rows, 1 to 100. Trophies that do not fit are left out. Default 3.
+      - name: row
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: trophy
+          trophy_options: column=4&row=2
+          filename: trophy-row.svg
+          output_action: commit
+
+      # margin-w and margin-h: space between trophies, 0 to 500.
+      - name: margin-w and margin-h
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: trophy
+          trophy_options: margin-w=15&margin-h=15
+          filename: trophy-margin.svg
+          output_action: commit
+
+      # no-bg: transparent background.
+      - name: no-bg
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: trophy
+          trophy_options: no-bg=true
+          filename: trophy-no-bg.svg
+          output_action: commit
+
+      # no-frame: no border.
+      - name: no-frame
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: trophy
+          trophy_options: no-frame=true
+          filename: trophy-no-frame.svg
+          output_action: commit
+
+      # title: show only these trophies (Stars,Followers), or hide some with a minus
+      # (-Stars,-Followers).
+      - name: title
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: trophy
+          trophy_options: title=Stars,Commits,Followers
+          filename: trophy-title.svg
+          output_action: commit
+
+      # A minus in front hides a trophy.
+      - name: title hide
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: trophy
+          trophy_options: title=-Experience,-Reviews
+          filename: trophy-title-hide.svg
+          output_action: commit
+
+      # rank: show only these ranks (S,AAA), or hide some (-C,-B).
+      - name: rank
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: trophy
+          trophy_options: rank=S,AAA,AA
+          filename: trophy-rank.svg
+          output_action: commit
+
+      # A minus in front hides a rank.
+      - name: rank hide
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: trophy
+          trophy_options: rank=-C,-B
+          filename: trophy-rank-hide.svg
+          output_action: commit
+
+      # animate: false stops the progress bar animation. size has no effect on this card.
+      - name: animate false
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: trophy
+          animate: false
+          filename: trophy-static.svg
+          output_action: commit

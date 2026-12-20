@@ -1,0 +1,134 @@
+# Copy to .github/workflows/gist.yml in the repository that should show the card
+# (for a profile card that is your profile repository, USERNAME/USERNAME).
+#
+# card: gist. One gist with its description, language, stars and forks.
+# Set gist_id. All options go in gist_options as one query string, joined with &.
+#
+# Every step below shows ONE option, so you can copy only the steps you need.
+# Use the release tag that has the options you use, or @main for the newest ones.
+# Embed a result in a README with:  ![Card](./FILE.svg)
+name: Gist card
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed for output_action: commit
+
+jobs:
+  gist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # One gist: the first file name, description, main language, stars and forks.
+      # gist_id is the hex string at the end of the gist URL. Only a public gist works.
+      # A token adds the star count; without one the card has no stars.
+      - name: Basic
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          gist_id: bbfce31e0217a3689c8d961a356cb10d
+          card: gist
+          filename: gist-basic.svg
+          output_action: commit
+
+      # theme: one of the 75 themes of github-readme-stats.
+      - name: theme
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          gist_id: bbfce31e0217a3689c8d961a356cb10d
+          card: gist
+          theme: radical
+          filename: gist-theme.svg
+          output_action: commit
+
+      # show_owner: show owner/file as the title.
+      - name: show_owner
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          gist_id: bbfce31e0217a3689c8d961a356cb10d
+          card: gist
+          gist_options: show_owner=true
+          filename: gist-show-owner.svg
+          output_action: commit
+
+      # hide_border: leave the border out.
+      - name: hide_border
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          gist_id: bbfce31e0217a3689c8d961a356cb10d
+          card: gist
+          gist_options: hide_border=true
+          filename: gist-hide-border.svg
+          output_action: commit
+
+      # card_height: height in pixels, 100 to 1000.
+      - name: card_height
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          gist_id: bbfce31e0217a3689c8d961a356cb10d
+          card: gist
+          gist_options: card_height=180
+          filename: gist-height.svg
+          output_action: commit
+
+      # border_radius: corner radius. Default 4.5.
+      - name: border_radius
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          gist_id: bbfce31e0217a3689c8d961a356cb10d
+          card: gist
+          gist_options: border_radius=15
+          filename: gist-radius.svg
+          output_action: commit
+
+      # locale: translates No description provided and the screen reader labels.
+      - name: locale
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          gist_id: bbfce31e0217a3689c8d961a356cb10d
+          card: gist
+          gist_options: locale=hi
+          filename: gist-locale.svg
+          output_action: commit
+
+      # title_color, icon_color, text_color, bg_color and border_color are hex codes.
+      - name: colors
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          gist_id: bbfce31e0217a3689c8d961a356cb10d
+          card: gist
+          gist_options: title_color=ff79c6&icon_color=8be9fd&text_color=f8f8f2&bg_color=282a36&border_color=6272a4
+          filename: gist-colors.svg
+          output_action: commit
+
+      # bg_color also takes a gradient: angle,hex,hex[,hex[,hex]].
+      - name: bg_color gradient
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          gist_id: bbfce31e0217a3689c8d961a356cb10d
+          card: gist
+          gist_options: bg_color=35,4158d0,c850c0,ffcc70&title_color=ffffff&text_color=ffffff&icon_color=ffffff
+          filename: gist-gradient.svg
+          output_action: commit
+
+      # animate: false writes a static card.
+      - name: animate false
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          gist_id: bbfce31e0217a3689c8d961a356cb10d
+          card: gist
+          animate: false
+          filename: gist-static.svg
+          output_action: commit

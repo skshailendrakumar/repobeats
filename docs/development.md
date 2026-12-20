@@ -42,12 +42,6 @@ cargo clippy --all-targets --features server -- -D warnings
 cargo test
 ```
 
-To preview the graph card from made-up data:
-
-```bash
-cargo run --example graph_preview -- "days=31&area=true" dark 4 > out.svg
-```
-
 ## More
 
 - [CONTRIBUTING.md](../CONTRIBUTING.md): pull request steps

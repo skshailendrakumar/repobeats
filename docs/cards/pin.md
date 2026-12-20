@@ -20,6 +20,8 @@ Only a **public** repository gets a card. A private repository gives the same "n
 
 ## Usage
 
+A workflow with every option of this card, one step each, is in [examples/pin.yml](../../examples/pin.yml). Copy the steps you need.
+
 Set `repo` and put the options in `pin_options` as a query string. No token is needed for a public repository, but without one GitHub allows 60 requests an hour per IP address, see [Tokens](../tokens.md).
 
 ```yaml

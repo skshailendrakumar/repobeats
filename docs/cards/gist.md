@@ -19,6 +19,8 @@ Only a **public** gist gets a card. A secret gist gives the same "not found" err
 
 ## Usage
 
+A workflow with every option of this card, one step each, is in [examples/gist.yml](../../examples/gist.yml). Copy the steps you need.
+
 Set `gist_id` (the hex string at the end of the gist URL, `gist.github.com/octocat/`**`bbfce31e0217a3689c8d961a356cb10d`**) and put the options in `gist_options` as a query string.
 
 ```yaml

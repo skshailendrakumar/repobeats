@@ -1,0 +1,201 @@
+# Copy to .github/workflows/arcade.yml in the repository that should show the card
+# (for a profile card that is your profile repository, USERNAME/USERNAME).
+#
+# card: arcade. The contribution calendar of a profile played as a game: a container crane
+# (flat or 3D), a snake or a brick breaker. Set user. A token is required.
+# All options go in arcade_options as one query string, joined with &.
+#
+# Every step below shows ONE option, so you can copy only the steps you need.
+# Use the release tag that has the options you use, or @main for the newest ones.
+# Embed a result in a README with:  ![Card](./FILE.svg)
+name: Arcade card
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed for output_action: commit
+
+jobs:
+  arcade:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # game=crane (default): a crane places one container per active day. view=flat is the
+      # default. Set user. A token is required.
+      - name: Crane, flat
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: arcade
+          arcade_options: game=crane
+          filename: arcade-crane.svg
+          output_action: commit
+
+      # view=3d: a gantry rolls on rails, its trolley slides and the container is lowered.
+      # Only the crane has a 3D view.
+      - name: Crane, 3D
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: arcade
+          arcade_options: game=crane&view=3d
+          filename: arcade-crane-3d.svg
+          output_action: commit
+
+      # pick=multiple (default): the crane carries a whole day as one container.
+      - name: pick multiple
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: arcade
+          arcade_options: game=crane&pick=multiple
+          filename: arcade-pick-multiple.svg
+          output_action: commit
+
+      # pick=single: the crane carries ONE block at a time, in random order across days, like
+      # containers loaded onto a ship. Each block makes its day one colour level darker, like
+      # the profile calendar, and the last block lands on the real colour. A day never gets
+      # more blocks than contributions. fill does not apply, and it runs at 60% of speed.
+      # It needs a release newer than v0.4.8, so use @main until then.
+      # It is many short trips, so the loop is long: raise speed to shorten it.
+      - name: pick single
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: arcade
+          arcade_options: game=crane&pick=single&speed=2
+          filename: arcade-pick-single.svg
+          output_action: commit
+
+      # pick=single works in both views. In 3D each block is a slab placed on the stack.
+      - name: pick single, 3D
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: arcade
+          arcade_options: game=crane&view=3d&pick=single&speed=2
+          filename: arcade-pick-single-3d.svg
+          output_action: commit
+
+      # fill: the crane order. layers (default) fills the bottom row first.
+      - name: fill layers
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: arcade
+          arcade_options: game=crane&fill=layers
+          filename: arcade-fill-layers.svg
+          output_action: commit
+
+      # fill=columns picks random weeks and stacks each from the bottom.
+      - name: fill columns
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: arcade
+          arcade_options: game=crane&fill=columns
+          filename: arcade-fill-columns.svg
+          output_action: commit
+
+      # speed: 0.25 to 4. Default 1.
+      - name: speed
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: arcade
+          arcade_options: game=crane&speed=2
+          filename: arcade-speed.svg
+          output_action: commit
+
+      # seed: changes the random order. The same seed draws the same game.
+      - name: seed
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: arcade
+          arcade_options: game=crane&seed=11
+          filename: arcade-seed.svg
+          output_action: commit
+
+      # theme: dark (default), light, auto (follows the viewer's system), halloween, ocean,
+      # neon, dracula, github, github-dark, github-halloween, github-halloween-dark,
+      # dracula-green. github uses GitHub's own calendar colors and follows light or dark.
+      - name: theme github
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: arcade
+          arcade_options: game=crane&theme=github
+          filename: arcade-theme-github.svg
+          output_action: commit
+
+      # Any other theme works the same way.
+      - name: theme ocean
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: arcade
+          arcade_options: game=crane&theme=ocean
+          filename: arcade-theme-ocean.svg
+          output_action: commit
+
+      # hide_border: no border.
+      - name: hide_border
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: arcade
+          arcade_options: game=crane&hide_border=true
+          filename: arcade-hide-border.svg
+          output_action: commit
+
+      # game=snake: a snake eats the active days, then they grow back.
+      - name: Snake
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: arcade
+          arcade_options: game=snake&theme=ocean
+          filename: arcade-snake.svg
+          output_action: commit
+
+      # game=bricks: a paddle and a ball break every active day.
+      - name: Brick breaker
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: arcade
+          arcade_options: game=bricks&theme=neon
+          filename: arcade-bricks.svg
+          output_action: commit
+
+      # size sets the width. animate: false draws the finished calendar. Viewers with reduced
+      # motion also get the finished calendar. colors is not read by this card.
+      - name: size and animate
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: arcade
+          arcade_options: game=snake
+          size: large
+          animate: false
+          filename: arcade-static.svg
+          output_action: commit
