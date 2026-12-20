@@ -32,7 +32,7 @@ The card **loops**: before each message a bubble with three bouncing dots (the t
     output_action: commit
 ```
 
-Then show it in a README with `![Chat card](chat-card.svg)`. A full workflow is in [examples/chat-card.yml](../../examples/chat-card.yml).
+Then show it in a README with `![Chat card](chat-card.svg)`. A workflow with every option of this card, one step each, is in [examples/chat.yml](../../examples/chat.yml). A shorter one with three complete scenarios is in [examples/chat-card.yml](../../examples/chat-card.yml).
 
 ## Try it without a workflow
 
