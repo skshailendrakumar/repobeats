@@ -17,6 +17,8 @@ The contribution calendar of a GitHub profile, played as a game. The SVG animate
 
 ## Use it
 
+A workflow with every option of this card, one step each, is in [examples/arcade.yml](../../examples/arcade.yml). Copy the steps you need.
+
 ```yaml
 - uses: spatelpatidar/repobeats@v0
   with:
