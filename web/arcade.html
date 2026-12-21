@@ -6,7 +6,7 @@
         <title>Repobeats Arcade</title>
         <meta
             name="description"
-            content="Turn the contribution calendar of a GitHub profile into a crane, snake or brick breaker game and embed it as an SVG."
+            content="Turn the contribution calendar of a GitHub profile into a crane, snake, brick breaker, Pac-Man, Tetris, race or fishing game and embed it as an SVG."
         />
         <link rel="icon" type="image/svg+xml" href="/logo.svg" />
         <!-- Set the color theme before first paint to avoid a flash (dark unless the visitor chose light) -->
@@ -349,6 +349,10 @@ textarea {
 .builder .hint {
     margin-top: 4px;
     margin-bottom: 20px;
+}
+
+.builder .game-hint {
+    margin: 0;
 }
 
 .control {
@@ -1212,7 +1216,7 @@ input[type='color'].input {
         <main class="column">
             <section class="intro">
                 <h1>Repobeats Arcade</h1>
-                <p class="tagline">Your contribution calendar as a container crane, a snake or a brick breaker, ready to drop into your README.</p>
+                <p class="tagline">Your contribution calendar as a container crane, a snake, a brick breaker, Pac-Man, Tetris, a car race or a fishing trip, ready to drop into your README.</p>
 
                 <form class="build" id="build-form" autocomplete="off">
                     <label class="sr-only" for="username">GitHub username</label>
@@ -1228,7 +1232,7 @@ input[type='color'].input {
             <section class="builder">
                 <div class="controls" aria-label="Customize">
                     <h2>Customize <span class="est">01</span></h2>
-                    <p class="hint">Pick a game and a theme. A full loop takes a few minutes.</p>
+                    <p class="hint">Pick a game and a theme. A full loop takes from half a minute to a few minutes, depending on the game.</p>
 
                     <!-- Theme -->
                     <div class="group">
@@ -1265,8 +1269,13 @@ input[type='color'].input {
                                 <option value="crane" selected>Container crane</option>
                                 <option value="snake">Snake</option>
                                 <option value="bricks">Brick breaker</option>
+                                <option value="pacman">Pac-Man</option>
+                                <option value="tetris">Tetris</option>
+                                <option value="race">Car race</option>
+                                <option value="fishing">Fishing</option>
                             </select>
                         </label>
+                        <p class="hint game-hint" id="game-hint"></p>
                         <label class="control" id="view-control">
                             <span class="control__label">View (crane only)</span>
                             <select class="input" id="view">
@@ -1346,7 +1355,7 @@ input[type='color'].input {
             <section class="links">
                 <a class="links__item" href="https://github.com/spatelpatidar/repobeats/blob/main/docs/cards/arcade.md">
                     <h3>Customization <span aria-hidden="true">↗</span></h3>
-                    <p>Every option for this card: games, themes, speed, crane order, crane pick.</p>
+                    <p>Every option for this card: games, themes, speed, seed, crane view, order and pick.</p>
                 </a>
                 <a class="links__item" href="https://github.com/spatelpatidar/repobeats#use-it">
                     <h3>GitHub Action <span aria-hidden="true">↗</span></h3>
@@ -1538,8 +1547,19 @@ const build = async (event) => {
 };
 
 el.form.addEventListener('submit', build);
-// Snake and bricks are 2D: only the crane has a view, an order and a pick mode.
+// What each game does, shown under the game picker.
+const GAME_HINTS = {
+    crane: 'A crane stacks one container per active day, bottom row first.',
+    snake: 'A snake eats the active days, then they grow back.',
+    bricks: 'A paddle and a ball break every active day like a brick.',
+    pacman: 'Pac-Man eats the active days while four ghosts wander the board.',
+    tetris: 'Pieces fall and stack above the calendar: one per five active days, more where the weeks are busy.',
+    race: 'Seven cars, one per weekday. Every day is a boost pad: the more commits that day, the faster the car crosses it. The weekday with the most commits wins.',
+    fishing: 'Every active day is a fish, as big and bright as its color. A boat catches them all.',
+};
+// Only the crane has a view, an order and a pick mode. Every other game is 2D.
 const syncGame = () => {
+    $('game-hint').textContent = GAME_HINTS[$('game').value] || '';
     const crane = $('game').value === 'crane';
     if (!crane) $('view').value = 'flat';
     $('view-control').hidden = !crane;
@@ -1547,6 +1567,7 @@ const syncGame = () => {
     $('pick-control').hidden = !crane;
 };
 const controls = document.querySelector('.controls');
+syncGame();
 controls.addEventListener('change', () => {
     syncGame();
     onChange();
