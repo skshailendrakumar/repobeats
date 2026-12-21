@@ -11,7 +11,7 @@ pub struct Palette {
     pub muted: &'static str,
     /// The empty cell, then five activity levels.
     pub levels: [&'static str; 6],
-    /// Paddle, snake head, trolley.
+    /// Paddle, snake head, trolley, fishing line.
     pub accent: &'static str,
     /// Ball, snake body, gantry.
     pub hero: &'static str,

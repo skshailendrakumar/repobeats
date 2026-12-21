@@ -125,10 +125,11 @@ original, cells, hide_portrait, hide_border). --hero-image PHOTO uses a local
 PNG, JPEG, GIF or WebP file instead of the profile photo.
 
 --card arcade plays the contribution calendar of a GitHub profile as a game
-(needs --user and a token): a container crane, a snake or a brick breaker. It
+(needs --user and a token): a container crane, a snake, a brick breaker, Pac-Man,
+Tetris, a car race or a fishing trip. It
 has its own themes (dark, light, auto, halloween, ocean, neon, dracula,
 github, github-dark, github-halloween, github-halloween-dark, dracula-green). Extra
-options go in --arcade-options as a URL query string (game=crane|snake|bricks,
+options go in --arcade-options as a URL query string (game=crane|snake|bricks|pacman|tetris|race|fishing,
 view=flat|3d, theme, speed, fill=layers|columns, seed, hide_border). view=3d is
 for the crane only.
 
