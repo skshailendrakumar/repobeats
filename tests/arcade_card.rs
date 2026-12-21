@@ -4,7 +4,7 @@ use repobeats::{
     model::ContributionCalendar,
 };
 
-const QUERIES: [&str; 9] = [
+const QUERIES: [&str; 17] = [
     "game=crane",
     "game=crane&view=3d",
     "game=crane&fill=columns&speed=4",
@@ -14,6 +14,14 @@ const QUERIES: [&str; 9] = [
     "game=crane&pick=single&view=3d&fill=columns&speed=4",
     "game=snake",
     "game=bricks",
+    "game=pacman",
+    "game=pacman&speed=4&seed=3",
+    "game=tetris",
+    "game=tetris&speed=0.25&seed=3",
+    "game=race",
+    "game=race&speed=4",
+    "game=fishing",
+    "game=fishing&speed=4&seed=3",
 ];
 
 fn calendar(days: u64, count: impl Fn(u64) -> u32) -> ContributionCalendar {
@@ -183,4 +191,98 @@ fn single_pick_never_carries_more_blocks_than_contributions() {
         whole.matches("class=\"blk\"").count(),
         single.matches("class=\"blk\"").count()
     );
+}
+
+/// One day of every kind of year the games must survive.
+fn busy_year() -> ContributionCalendar {
+    calendar(365, |i| 1 + ((i * 7) % 23) as u32)
+}
+
+#[test]
+fn pacman_has_four_ghosts_and_leaves_the_calendar_intact() {
+    let data = busy_year();
+    let svg = draw(&data, "game=pacman", CardOptions::default());
+    assert_eq!(svg.matches("#ffd60a").count(), 1, "one Pac-Man");
+    for ghost in ["#ff4d4d", "#ffb8de", "#22d3ee", "#ffb347"] {
+        assert_eq!(
+            svg.matches(&format!("fill=\"{ghost}\"")).count(),
+            1,
+            "{ghost}"
+        );
+    }
+    // every active day is a dot to eat
+    assert_eq!(svg.matches("class=\"blk\"").count(), 365);
+}
+
+#[test]
+fn tetris_drops_whole_pieces_above_the_calendar() {
+    let data = busy_year();
+    let svg = draw(&data, "game=tetris", CardOptions::default());
+    // four blocks per piece, so the number of blocks is a multiple of four
+    let blocks = svg
+        .matches("width=\"17\" height=\"17\" rx=\"3\" fill=\"#")
+        .count();
+    assert!(blocks > 0 && blocks.is_multiple_of(4), "{blocks} blocks");
+    assert!(svg.contains("<animateTransform"));
+    // no active days, no pieces
+    let empty = draw(&calendar(365, |_| 0), "game=tetris", CardOptions::default());
+    assert!(!empty.contains("width=\"17\" height=\"17\" rx=\"3\" fill=\"#"));
+}
+
+#[test]
+fn the_busiest_weekday_wins_the_race() {
+    // 2025-03-05 is a Wednesday, so every 7th day (i % 7 == 2) is a Friday
+    let friday = |i: u64| if i % 7 == 2 { 20 } else { 1 };
+    let svg = draw(&calendar(365, friday), "game=race", CardOptions::default());
+    assert!(
+        svg.contains("1st: Fri"),
+        "{}",
+        &svg[svg.find("1st").unwrap_or(0)..][..20]
+    );
+    // seven cars
+    assert_eq!(svg.matches("rx=\"4.5\"").count(), 7);
+    // a year without activity is a photo finish
+    let svg = draw(&calendar(365, |_| 0), "game=race", CardOptions::default());
+    assert!(svg.contains("photo finish"));
+}
+
+#[test]
+fn fishing_catches_every_fish_and_the_sea_refills() {
+    let data = busy_year();
+    let svg = draw(&data, "game=fishing", CardOptions::default());
+    // one fish per active day, each one with its own swimming
+    assert_eq!(svg.matches("class=\"blk\"").count(), 365);
+    assert!(svg.contains("sea-clip"));
+    // the boat has a hook for every level
+    let nothing = draw(
+        &calendar(365, |_| 0),
+        "game=fishing",
+        CardOptions::default(),
+    );
+    assert_eq!(nothing.matches("class=\"blk\"").count(), 0);
+    assert_timelines_are_valid(&nothing, "game=fishing, empty year");
+}
+
+#[test]
+fn only_the_crane_has_a_3d_view() {
+    for game in ["snake", "bricks", "pacman", "tetris", "race", "fishing"] {
+        let error = ArcadeOptions::from_query(&format!("game={game}&view=3d")).unwrap_err();
+        assert!(error.to_string().contains("crane"), "{game}");
+    }
+}
+
+#[test]
+fn every_game_follows_the_theme() {
+    let data = busy_year();
+    for game in ["pacman", "tetris", "race", "fishing"] {
+        for theme in &ARCADE_THEMES {
+            let svg = draw(
+                &data,
+                &format!("game={game}&theme={}", theme.id),
+                CardOptions::default(),
+            );
+            assert!(svg.contains(theme.palette.bg), "{game} {}", theme.id);
+            assert_timelines_are_valid(&svg, &format!("{game} {}", theme.id));
+        }
+    }
 }
