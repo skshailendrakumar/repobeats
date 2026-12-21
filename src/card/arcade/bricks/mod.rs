@@ -9,6 +9,12 @@ const SPEED: f64 = 22.0; // grid cells per second at speed 1
 const PADDLE_ROW: f64 = 11.0;
 const CEILING: f64 = -1.0;
 const DT: f64 = 0.01; // simulation step, in cells travelled
+const MAX_VX: f64 = 0.92; // flattest return angle (horizontal share of the direction)
+// Used when returns stop breaking bricks. The last few bricks can sit too far
+// to the side to reach at MAX_VX, and the ball then repeats the same path for
+// ever. A flatter shot always reaches them.
+const MAX_VX_STUCK: f64 = 0.998;
+const STUCK_RETURNS: u32 = 3; // returns without a broken brick before aiming flatter
 
 pub fn render(s: &Scene, options: &ArcadeOptions) -> String {
     let (speed, seed) = (options.speed, options.seed);
@@ -27,6 +33,7 @@ pub fn render(s: &Scene, options: &ArcadeOptions) -> String {
     let (mut x, mut y) = (s.cols as f64 / 2.0, PADDLE_ROW);
     let (mut vx, mut vy): (f64, f64) = (0.6, -0.8);
     let mut travelled = 0.0;
+    let mut idle_returns = 0u32; // paddle returns since the last broken brick
     let mut ball = vec![(0.0, x, y)];
     let mut paddle = vec![(0.0, x)];
     // a brick is one cell wide, its row is round(y)
@@ -54,6 +61,7 @@ pub fn render(s: &Scene, options: &ArcadeOptions) -> String {
             let i = brick[c][r].take().unwrap();
             broken[i] = travelled / cps;
             left -= 1;
+            idle_returns = 0;
             // flip the axis on which the ball crossed into the brick
             if x.round() != nx.round() {
                 vx = -vx;
@@ -70,11 +78,17 @@ pub fn render(s: &Scene, options: &ArcadeOptions) -> String {
                 .flat_map(|c| (0..7).map(move |r| (c, r)))
                 .filter(|&(c, r)| brick[c][r].is_some())
                 .collect();
+            idle_returns += 1;
             if !standing.is_empty() {
+                let max_vx = if idle_returns > STUCK_RETURNS {
+                    MAX_VX_STUCK
+                } else {
+                    MAX_VX
+                };
                 let (c, r) = standing[rng.below(standing.len())];
                 let (dx, dy) = (c as f64 - x, r as f64 - y);
                 let len = dx.hypot(dy);
-                vx = (dx / len).clamp(-0.92, 0.92);
+                vx = (dx / len).clamp(-max_vx, max_vx);
                 vy = -(1.0 - vx * vx).sqrt();
             }
             bounced = true;
