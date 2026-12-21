@@ -12,6 +12,11 @@
 //!
 //! - `snake/`: the snake
 //! - `bricks/`: the brick breaker
+//! - `pacman/`: Pac-Man eats the active days while four ghosts wander
+//! - `tetris/`: tetrominoes fall and stack on the calendar, one piece per four
+//!   active days
+//! - `race/`: seven cars, one per weekday lane; active days are boost pads
+//! - `fishing/`: every active day is a fish and a boat catches them
 //! - `crane/`: the container crane. `crane/mod.rs` has what both views share,
 //!   `crane/2d/` is the flat view and `crane/3d/` the isometric one
 //!
@@ -23,10 +28,14 @@
 
 mod bricks;
 mod crane;
+mod fishing;
 mod options;
+mod pacman;
+mod race;
 mod rng;
 mod scene;
 mod snake;
+mod tetris;
 mod theme;
 
 pub use options::{ArcadeFill, ArcadeGame, ArcadeOptions, ArcadePick, ArcadeView};
@@ -50,5 +59,9 @@ pub fn render_arcade(
         ArcadeGame::Snake => snake::render(&scene, options),
         ArcadeGame::Bricks => bricks::render(&scene, options),
         ArcadeGame::Crane => crane::render(&scene, options),
+        ArcadeGame::Pacman => pacman::render(&scene, options),
+        ArcadeGame::Tetris => tetris::render(&scene, options),
+        ArcadeGame::Race => race::render(&scene, options),
+        ArcadeGame::Fishing => fishing::render(&scene, options),
     }
 }

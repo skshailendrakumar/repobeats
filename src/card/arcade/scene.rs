@@ -319,6 +319,14 @@ impl Track {
             r#"<animateTransform attributeName="transform" type="translate" values="{v}" keyTimes="{t}" dur="{dur:.2}s" repeatCount="indefinite"/>"#
         )
     }
+
+    /// Angles in degrees that change in steps: a value holds until the next key.
+    pub fn rotate(&self, dur: f64) -> String {
+        let (v, t) = self.lists(dur);
+        format!(
+            r#"<animateTransform attributeName="transform" type="rotate" calcMode="discrete" values="{v}" keyTimes="{t}" dur="{dur:.2}s" repeatCount="indefinite"/>"#
+        )
+    }
 }
 
 pub fn xy(p: (f64, f64)) -> String {

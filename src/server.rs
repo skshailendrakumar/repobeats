@@ -46,7 +46,7 @@
 //! the name as a dot banner, the bio and the city) and `/hero` alone the page that
 //! builds its URL.
 //! `GET /arcade?username=name` returns the arcade card (the contribution calendar
-//! as a game: `game=crane|snake|bricks`, `view=3d` for the crane) and `/arcade`
+//! as a game: `game=crane|snake|bricks|pacman|tetris|race|fishing`, `view=3d` for the crane) and `/arcade`
 //! alone the page that builds its URL.
 //! `GET /locales?card=graph|languages|activity|overview|contributors|streak|stats|trophy|pin|gist` lists the translated languages of a card.
 //! `GET /themes?card=graph|languages|overview|streak|stats|pin|gist|trophy|hero|arcade|chat` lists the themes of one card.

@@ -2,7 +2,7 @@
 //!
 //! | Name          | Meaning                                            | Default  |
 //! |---------------|----------------------------------------------------|----------|
-//! | `game`        | `crane`, `snake` or `bricks`                       | `crane`  |
+//! | `game`        | `crane`, `snake`, `bricks`, `pacman`, `tetris`, `race` or `fishing` | `crane` |
 //! | `view`        | `flat` or `3d` (only the crane has `3d`)           | `flat`   |
 //! | `theme`       | One of [`super::ARCADE_THEMES`]                    | `dark`   |
 //! | `speed`       | 0.25 to 4; 0.5 is half speed                       | `1`      |
@@ -20,6 +20,10 @@ pub enum ArcadeGame {
     Crane,
     Snake,
     Bricks,
+    Pacman,
+    Tetris,
+    Race,
+    Fishing,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -100,7 +104,17 @@ impl ArcadeOptions {
                         "crane" => ArcadeGame::Crane,
                         "snake" => ArcadeGame::Snake,
                         "bricks" => ArcadeGame::Bricks,
-                        _ => return Err(invalid("game", value, "use crane, snake or bricks")),
+                        "pacman" | "pac-man" => ArcadeGame::Pacman,
+                        "tetris" => ArcadeGame::Tetris,
+                        "race" => ArcadeGame::Race,
+                        "fishing" => ArcadeGame::Fishing,
+                        _ => {
+                            return Err(invalid(
+                                "game",
+                                value,
+                                "use crane, snake, bricks, pacman, tetris, race or fishing",
+                            ));
+                        }
                     };
                 }
                 "view" => {
@@ -146,7 +160,7 @@ impl ArcadeOptions {
         }
         if options.view == ArcadeView::Iso && options.game != ArcadeGame::Crane {
             return Err(ParamError::Conflict(
-                "`view=3d` is only for `game=crane`; snake and bricks are 2D",
+                "`view=3d` is only for `game=crane`; every other game is 2D",
             ));
         }
         Ok(options)
@@ -166,6 +180,23 @@ mod tests {
     }
 
     #[test]
+    fn every_game_is_read_by_name() {
+        for (name, game) in [
+            ("crane", ArcadeGame::Crane),
+            ("snake", ArcadeGame::Snake),
+            ("bricks", ArcadeGame::Bricks),
+            ("pacman", ArcadeGame::Pacman),
+            ("Pac-Man", ArcadeGame::Pacman),
+            ("tetris", ArcadeGame::Tetris),
+            ("race", ArcadeGame::Race),
+            ("FISHING", ArcadeGame::Fishing),
+        ] {
+            let options = ArcadeOptions::from_query(&format!("game={name}")).unwrap();
+            assert_eq!(options.game, game, "{name}");
+        }
+    }
+
+    #[test]
     fn a_wrong_value_says_what_to_use() {
         for (query, word) in [
             ("game=pong", "bricks"),
@@ -177,6 +208,8 @@ mod tests {
             ("pick=two", "single"),
             ("seed=-1", "whole"),
             ("game=snake&view=3d", "crane"),
+            ("game=tetris&view=3d", "crane"),
+            ("game=fishing&view=3d", "crane"),
         ] {
             let error = ArcadeOptions::from_query(query).unwrap_err().to_string();
             assert!(error.contains(word), "{query}: {error}");
