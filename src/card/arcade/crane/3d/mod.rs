@@ -1,7 +1,7 @@
 //! 3D gantry crane. The gantry rolls along two fixed ground rails, then the
 //! trolley slides along the girder, then the container is lowered into place.
-use super::crane::Step;
-use super::scene::{Scene, Track};
+use crate::card::arcade::crane::Step;
+use crate::card::arcade::scene::{Scene, Track};
 use std::collections::HashMap;
 use std::fmt::Write;
 

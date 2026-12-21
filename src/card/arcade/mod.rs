@@ -1,18 +1,28 @@
 //! The arcade card: the contribution calendar of a user played as a game.
 //! Everything it needs lives in this folder.
 //!
+//! Shared by every game:
+//!
 //! - `theme.rs`: the card's own themes ([`ARCADE_THEMES`])
 //! - `options.rs`: the options read from a query ([`ArcadeOptions`])
 //! - `scene.rs`: the grid, the two projections and the SVG page
-//! - `snake.rs`, `bricks.rs`: the 2D games
-//! - `crane.rs`, `crane3d.rs`: the container crane, flat and isometric
+//! - `rng.rs`: the seeded random numbers
+//!
+//! One folder per game, each with a `render` function:
+//!
+//! - `snake/`: the snake
+//! - `bricks/`: the brick breaker
+//! - `crane/`: the container crane. `crane/mod.rs` has what both views share,
+//!   `crane/2d/` is the flat view and `crane/3d/` the isometric one
+//!
+//! To add a game: make a folder with a `mod.rs`, add a variant to [`ArcadeGame`]
+//! in `options.rs`, and add one arm to the `match` in [`render_arcade`].
 //!
 //! The data is fetched by `Collector::contributions` in `src/collector.rs`.
 //! The animations are SMIL, so the card works in a README without scripts.
 
 mod bricks;
 mod crane;
-mod crane3d;
 mod options;
 mod rng;
 mod scene;
@@ -36,23 +46,9 @@ pub fn render_arcade(
         let grid = scene.grid(|_| String::new());
         return scene.page("the contribution calendar of the last year", &grid, "");
     }
-    match (options.game, options.view) {
-        (ArcadeGame::Snake, _) => snake::render(&scene, options),
-        (ArcadeGame::Bricks, _) => bricks::render(&scene, options),
-        (ArcadeGame::Crane, view) => {
-            let order = crane::order(&scene, options);
-            let steps = crane::steps(&scene, options, &order);
-            let single = options.pick == ArcadePick::Single;
-            // single blocks are many short trips, so they move at a calmer pace
-            let pace = if single {
-                options.speed * 0.6
-            } else {
-                options.speed
-            };
-            match view {
-                ArcadeView::Flat => crane::render(&scene, pace, &steps, single),
-                ArcadeView::Iso => crane3d::render(&scene, pace, &steps, single),
-            }
-        }
+    match options.game {
+        ArcadeGame::Snake => snake::render(&scene, options),
+        ArcadeGame::Bricks => bricks::render(&scene, options),
+        ArcadeGame::Crane => crane::render(&scene, options),
     }
 }
