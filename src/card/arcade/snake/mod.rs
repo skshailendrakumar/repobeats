@@ -53,7 +53,8 @@ pub fn render(s: &Scene, options: &ArcadeOptions) -> String {
             let near: Vec<usize> = (0..cands.len()).filter(|&k| cands[k].0 == best).collect();
             let (_, target) = cands.swap_remove(near[rng.below(near.len())]);
             let candidate = route_to(&reach, cell_of(target));
-            let (exit, seen, total) = room_after(&path, &candidate, cols, grow_at.len(), &left, &cell_of);
+            let (exit, seen, total) =
+                room_after(&path, &candidate, cols, grow_at.len(), &left, &cell_of);
             if exit && seen == total {
                 route = Some(candidate);
                 break;
