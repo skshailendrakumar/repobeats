@@ -9,11 +9,19 @@ The contribution calendar of a GitHub profile, played as a game. The SVG animate
 | `crane` (default) | A crane places one container per active day in random order, bottom row first. |
 | `snake` | A snake eats the active days, then they grow back. |
 | `bricks` | A paddle and ball break every active day. |
+| `pacman` | Pac-Man eats the active days, always heading for the nearest one, while four ghosts wander the board and keep out of his way. The dots come back for the next loop. |
+| `tetris` | Pieces fall and stack above the calendar, one piece for every five active days. The busier a week, the more pieces land near it, so the skyline follows the year. The stack rests on a floor line, so the month names stay readable, and is cleared when the game is over. |
+| `race` | Seven cars, one per weekday, race along the calendar. The seven rows are the lanes and every day is a boost pad: the more commits that day, the faster the car crosses it. Speed follows the real commit count (on a log scale against your busiest day), not the colour level, so 16 commits are faster than 15. The weekday with the most contributions wins (`1st: Fri`). The race has no random part, so `seed` changes nothing. |
+| `fishing` | Every active day is a fish, as big and bright as its colour level. A boat sails over the sea, mostly from the first week to the last, and catches them one by one with its hook. Days without contributions are plankton. When all fish are caught the sea fills up again. |
 
 <img alt="Crane, flat" src="../assets/arcade-crane.svg">
 <img alt="Crane, 3D" src="../assets/arcade-crane-3d.svg">
 <img alt="Snake" src="../assets/arcade-snake.svg">
 <img alt="Brick breaker" src="../assets/arcade-bricks.svg">
+<img alt="Pac-Man" src="../assets/arcade-pacman.svg">
+<img alt="Tetris" src="../assets/arcade-tetris.svg">
+<img alt="Car race" src="../assets/arcade-race.svg">
+<img alt="Fishing" src="../assets/arcade-fishing.svg">
 
 ## Use it
 
@@ -45,17 +53,17 @@ HTTP server: `GET /arcade?username=YOUR_NAME&game=crane&view=3d`. Open `/arcade`
 
 | Name | Default | Notes |
 | --- | --- | --- |
-| `game` | `crane` | `crane`, `snake` or `bricks`. |
-| `view` | `flat` | `flat` or `3d`. Only the crane has `3d`: a gantry rolls on rails, its trolley slides, the container is lowered. |
+| `game` | `crane` | `crane`, `snake`, `bricks`, `pacman`, `tetris`, `race` or `fishing`. |
+| `view` | `flat` | `flat` or `3d`. Only the crane has `3d`, every other game is flat: a gantry rolls on rails, its trolley slides, the container is lowered. |
 | `theme` | `dark` | `dark`, `light`, `auto` (follows the viewer's system), `halloween`, `ocean`, `neon`, `dracula`, `github`, `github-dark`, `github-halloween`, `github-halloween-dark`, `dracula-green`. `github` and `github-halloween` use GitHub's own calendar colors and follow the viewer's light or dark setting. |
 | `speed` | `1` | 0.25 to 4. |
 | `fill` | `layers` | Crane order. `layers` fills the bottom row first. `columns` picks random weeks and stacks each from the bottom. |
 | `pick` | `multiple` | What the crane carries (crane only, flat and `3d`). `multiple` carries a whole day as one container. `single` carries one block at a time, in random order like containers loaded onto a ship (a day's blocks still go on lowest first, and `fill` does not apply), at a calmer pace; the day gets one colour level darker with each block, like the profile calendar. A day never gets more blocks than contributions, and the last block lands on the real colour. |
-| `seed` | `7` | Changes the random order. |
+| `seed` | `7` | Changes the random order, the ghosts' walk, the pieces and the fish. The `race` has none. |
 | `hide_border` | `false` | |
 
 `size` sets the width and `animate: false` draws the finished calendar. Viewers with reduced motion also get the finished calendar. `colors` is not read by this card.
 
 ## Loop length and file size
 
-A loop depends on how many days are active. With about 200 active days at speed 1, the flat crane takes about 3 minutes and the 3D crane about 5.5. The 3D crane file is about 650 KB, the others 100 to 150 KB.
+A loop depends on how many days are active. With about 200 active days at speed 1, the flat crane takes about 3 minutes and the 3D crane about 5.5. Pac-Man takes about a minute, fishing a minute and a half, Tetris and the race about 20 seconds. The 3D crane file is about 650 KB, the others 100 to 150 KB.

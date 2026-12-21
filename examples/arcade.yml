@@ -2,7 +2,8 @@
 # (for a profile card that is your profile repository, USERNAME/USERNAME).
 #
 # card: arcade. The contribution calendar of a profile played as a game: a container crane
-# (flat or 3D), a snake or a brick breaker. Set user. A token is required.
+# (flat or 3D), a snake, a brick breaker, Pac-Man, Tetris, a car race or a fishing trip.
+# Set user. A token is required.
 # All options go in arcade_options as one query string, joined with &.
 #
 # Every step below shows ONE option, so you can copy only the steps you need.
@@ -184,6 +185,51 @@ jobs:
           card: arcade
           arcade_options: game=bricks&theme=neon
           filename: arcade-bricks.svg
+          output_action: commit
+
+      # game=pacman: Pac-Man eats the active days while four ghosts wander the board.
+      - name: Pac-Man
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: arcade
+          arcade_options: game=pacman&theme=neon
+          filename: arcade-pacman.svg
+          output_action: commit
+
+      # game=tetris: pieces fall and stack above the calendar, one piece for every five active days.
+      - name: Tetris
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: arcade
+          arcade_options: game=tetris&theme=dracula
+          filename: arcade-tetris.svg
+          output_action: commit
+
+      # game=race: seven cars, one per weekday. More commits on a day, more speed on that cell. The weekday with the most commits wins.
+      # The race has no random part, so seed changes nothing.
+      - name: Car race
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: arcade
+          arcade_options: game=race&theme=github-dark
+          filename: arcade-race.svg
+          output_action: commit
+
+      # game=fishing: every active day is a fish and a boat catches them all. Only the crane has a 3D view.
+      - name: Fishing
+        uses: spatelpatidar/repobeats@v0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          user: ${{ github.repository_owner }}
+          card: arcade
+          arcade_options: game=fishing&theme=ocean
+          filename: arcade-fishing.svg
           output_action: commit
 
       # size sets the width. animate: false draws the finished calendar. Viewers with reduced
