@@ -6,7 +6,7 @@
 //! | `view`        | `flat` or `3d` (only the crane has `3d`)           | `flat`   |
 //! | `theme`       | One of [`super::ARCADE_THEMES`]                    | `dark`   |
 //! | `speed`       | 0.25 to 4; 0.5 is half speed                       | `1`      |
-//! | `fill`        | Crane order: `layers` or `columns`                 | `layers` |
+//! | `fill`        | Crane order: `layers`, `columns` or `weeks`        | `layers` |
 //! | `pick`        | Crane load: `multiple` (a whole day) or `single`   | `multiple` |
 //! | `seed`        | A whole number; changes the random order           | `7`      |
 //! | `hide_border` | No border                                          | `false`  |
@@ -40,6 +40,8 @@ pub enum ArcadeFill {
     Layers,
     /// Random weeks, each stacked from the bottom.
     Columns,
+    /// Random weeks, with the days of each week in random order too.
+    Weeks,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -139,7 +141,8 @@ impl ArcadeOptions {
                     options.fill = match lower.as_str() {
                         "layers" => ArcadeFill::Layers,
                         "columns" => ArcadeFill::Columns,
-                        _ => return Err(invalid("fill", value, "use layers or columns")),
+                        "weeks" => ArcadeFill::Weeks,
+                        _ => return Err(invalid("fill", value, "use layers, columns or weeks")),
                     };
                 }
                 "pick" => {

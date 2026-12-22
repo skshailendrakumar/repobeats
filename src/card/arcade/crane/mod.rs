@@ -45,13 +45,13 @@ pub fn order(s: &Scene, options: &ArcadeOptions) -> Vec<usize> {
         .filter(|&i| s.cells[i].level > 0)
         .collect();
     rng.shuffle(&mut order);
-    if options.fill == ArcadeFill::Columns {
-        // keep the random column sequence, but stack each column bottom up
-        let mut cols: Vec<usize> = (0..s.cols).collect();
-        rng.shuffle(&mut cols);
-        order.sort_by_key(|&i| (cols[s.cells[i].col], 7 - s.cells[i].row));
-    } else {
-        order.sort_by_key(|&i| 7 - s.cells[i].row); // stable: random within a row
+    // the random place of each week in the queue
+    let mut cols: Vec<usize> = (0..s.cols).collect();
+    rng.shuffle(&mut cols);
+    match options.fill {
+        ArcadeFill::Layers => order.sort_by_key(|&i| 7 - s.cells[i].row), // stable: random within a row
+        ArcadeFill::Columns => order.sort_by_key(|&i| (cols[s.cells[i].col], 7 - s.cells[i].row)),
+        ArcadeFill::Weeks => order.sort_by_key(|&i| cols[s.cells[i].col]), // stable: random within a week
     }
     order
 }
@@ -78,7 +78,8 @@ pub struct Step {
 /// The mix stays inside the row the crane is working on (`fill=layers`), so the
 /// bottom row is finished before the first block of the row above it. With
 /// `fill=columns` each day is its own group, because a column is stacked bottom
-/// up one day at a time.
+/// up one day at a time. With `fill=weeks` the blocks are mixed inside the week
+/// the crane is working on.
 pub fn steps(s: &Scene, options: &ArcadeOptions, order: &[usize]) -> Vec<Step> {
     if options.pick == ArcadePick::Multiple {
         return order
@@ -95,6 +96,7 @@ pub fn steps(s: &Scene, options: &ArcadeOptions, order: &[usize]) -> Vec<Step> {
     let group = |cell: usize| match options.fill {
         ArcadeFill::Layers => s.cells[cell].row,
         ArcadeFill::Columns => cell,
+        ArcadeFill::Weeks => s.cells[cell].col,
     };
     // (day, blocks still to place, level of the day so far)
     let mut open: Vec<(usize, usize, usize)> = order
@@ -198,8 +200,32 @@ mod tests {
     }
 
     #[test]
+    fn weeks_finish_one_week_at_a_time_with_days_in_random_order() {
+        for pick in ["multiple", "single"] {
+            let (s, steps) = plan(&format!("game=crane&fill=weeks&pick={pick}&seed=2"));
+            let mut weeks: Vec<usize> = steps.iter().map(|st| s.cells[st.cell].col).collect();
+            weeks.dedup();
+            let runs = weeks.len();
+            weeks.sort_unstable();
+            weeks.dedup();
+            assert_eq!(
+                runs,
+                weeks.len(),
+                "pick={pick}: a week was left and come back to"
+            );
+            assert!(
+                steps.windows(2).any(|w| {
+                    let (a, b) = (&s.cells[w[0].cell], &s.cells[w[1].cell]);
+                    a.col == b.col && a.row < b.row
+                }),
+                "pick={pick}: days must not always go bottom up"
+            );
+        }
+    }
+
+    #[test]
     fn every_day_ends_on_its_real_level_and_climbs_one_block_at_a_time() {
-        for fill in ["layers", "columns"] {
+        for fill in ["layers", "columns", "weeks"] {
             let (s, steps) = plan(&format!("game=crane&pick=single&fill={fill}&seed=4"));
             let mut level = vec![0usize; s.cells.len()];
             for st in &steps {
