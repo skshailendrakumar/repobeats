@@ -40,7 +40,7 @@ pub enum ArcadeFill {
     Layers,
     /// Random weeks, each stacked from the bottom.
     Columns,
-    /// Random weeks, with the days of each week in random order too.
+    /// Any day of any week, in random order. No week or row is finished first.
     Weeks,
 }
 

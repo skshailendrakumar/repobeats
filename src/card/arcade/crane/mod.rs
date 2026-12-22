@@ -51,7 +51,7 @@ pub fn order(s: &Scene, options: &ArcadeOptions) -> Vec<usize> {
     match options.fill {
         ArcadeFill::Layers => order.sort_by_key(|&i| 7 - s.cells[i].row), // stable: random within a row
         ArcadeFill::Columns => order.sort_by_key(|&i| (cols[s.cells[i].col], 7 - s.cells[i].row)),
-        ArcadeFill::Weeks => order.sort_by_key(|&i| cols[s.cells[i].col]), // stable: random within a week
+        ArcadeFill::Weeks => {} // stays shuffled: any week, any day
     }
     order
 }
@@ -78,8 +78,7 @@ pub struct Step {
 /// The mix stays inside the row the crane is working on (`fill=layers`), so the
 /// bottom row is finished before the first block of the row above it. With
 /// `fill=columns` each day is its own group, because a column is stacked bottom
-/// up one day at a time. With `fill=weeks` the blocks are mixed inside the week
-/// the crane is working on.
+/// up one day at a time. With `fill=weeks` the blocks of the whole year are mixed.
 pub fn steps(s: &Scene, options: &ArcadeOptions, order: &[usize]) -> Vec<Step> {
     if options.pick == ArcadePick::Multiple {
         return order
@@ -96,7 +95,7 @@ pub fn steps(s: &Scene, options: &ArcadeOptions, order: &[usize]) -> Vec<Step> {
     let group = |cell: usize| match options.fill {
         ArcadeFill::Layers => s.cells[cell].row,
         ArcadeFill::Columns => cell,
-        ArcadeFill::Weeks => s.cells[cell].col,
+        ArcadeFill::Weeks => 0, // one group: the whole year
     };
     // (day, blocks still to place, level of the day so far)
     let mut open: Vec<(usize, usize, usize)> = order
@@ -200,7 +199,7 @@ mod tests {
     }
 
     #[test]
-    fn weeks_finish_one_week_at_a_time_with_days_in_random_order() {
+    fn weeks_place_anywhere_without_finishing_a_week_first() {
         for pick in ["multiple", "single"] {
             let (s, steps) = plan(&format!("game=crane&fill=weeks&pick={pick}&seed=2"));
             let mut weeks: Vec<usize> = steps.iter().map(|st| s.cells[st.cell].col).collect();
@@ -208,17 +207,9 @@ mod tests {
             let runs = weeks.len();
             weeks.sort_unstable();
             weeks.dedup();
-            assert_eq!(
-                runs,
-                weeks.len(),
-                "pick={pick}: a week was left and come back to"
-            );
             assert!(
-                steps.windows(2).any(|w| {
-                    let (a, b) = (&s.cells[w[0].cell], &s.cells[w[1].cell]);
-                    a.col == b.col && a.row < b.row
-                }),
-                "pick={pick}: days must not always go bottom up"
+                runs > weeks.len() * 3,
+                "pick={pick}: the crane must keep moving between weeks"
             );
         }
     }
