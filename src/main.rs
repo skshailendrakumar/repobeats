@@ -130,7 +130,7 @@ Tetris, a car race or a fishing trip. It
 has its own themes (dark, light, auto, halloween, ocean, neon, dracula,
 github, github-dark, github-halloween, github-halloween-dark, dracula-green). Extra
 options go in --arcade-options as a URL query string (game=crane|snake|bricks|pacman|tetris|race|fishing,
-view=flat|3d, theme, speed, fill=layers|columns, seed, hide_border). view=3d is
+view=flat|3d, theme, speed, fill=layers|columns|weeks, seed, hide_border). view=3d is
 for the crane only.
 
 --card chat tells a GitHub profile (--user, no token needed) as a chat in the look
