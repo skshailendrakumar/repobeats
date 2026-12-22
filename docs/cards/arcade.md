@@ -12,7 +12,7 @@ The contribution calendar of a GitHub profile, played as a game. The SVG animate
 | `pacman` | Pac-Man eats the active days, always heading for the nearest one, while four ghosts wander the board and keep out of his way. The dots come back for the next loop. |
 | `tetris` | Pieces fall and stack above the calendar, one piece for every five active days. The busier a week, the more pieces land near it, so the skyline follows the year. The stack rests on a floor line, so the month names stay readable, and is cleared when the game is over. |
 | `race` | Seven cars, one per weekday, race along the calendar. The seven rows are the lanes and every day is a boost pad: the more commits that day, the faster the car crosses it. Speed follows the real commit count (on a log scale against your busiest day), not the colour level, so 16 commits are faster than 15. The weekday with the most contributions wins (`1st: Fri`). The race has no random part, so `seed` changes nothing. |
-| `fishing` | Every active day is a fish, as big and bright as its colour level. A boat sails over the sea, mostly from the first week to the last, and catches them one by one with its hook. Days without contributions are plankton. When all fish are caught the sea fills up again. |
+| `fishing` | Every active day is a fish, as big and bright as its colour level. A fisherman searches the water with binoculars, his ship sails to where the most and biggest fish are, drops anchor, catches a few with its line, then moves to the next best spot until all are caught. Days without contributions are plankton. When all fish are caught the sea fills up again. |
 
 <img alt="Crane, flat" src="../assets/arcade-crane.svg">
 <img alt="Crane, 3D" src="../assets/arcade-crane-3d.svg">
@@ -66,4 +66,4 @@ HTTP server: `GET /arcade?username=YOUR_NAME&game=crane&view=3d`. Open `/arcade`
 
 ## Loop length and file size
 
-A loop depends on how many days are active. With about 200 active days at speed 1, the flat crane takes about 3 minutes and the 3D crane about 5.5. Pac-Man takes about a minute, fishing a minute and a half, Tetris and the race about 20 seconds. The 3D crane file is about 650 KB, the others 100 to 150 KB.
+A loop depends on how many days are active. With about 200 active days at speed 1, the flat crane takes about 3 minutes and the 3D crane about 5.5. Pac-Man takes about a minute, fishing about two and a half minutes, Tetris and the race about 20 seconds. The 3D crane file is about 650 KB, the others 100 to 150 KB.

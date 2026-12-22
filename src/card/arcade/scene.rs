@@ -320,6 +320,14 @@ impl Track {
         )
     }
 
+    /// Angles in degrees that change smoothly.
+    pub fn tilt(&self, dur: f64) -> String {
+        let (v, t) = self.lists(dur);
+        format!(
+            r#"<animateTransform attributeName="transform" type="rotate" values="{v}" keyTimes="{t}" dur="{dur:.2}s" repeatCount="indefinite"/>"#
+        )
+    }
+
     /// Angles in degrees that change in steps: a value holds until the next key.
     pub fn rotate(&self, dur: f64) -> String {
         let (v, t) = self.lists(dur);
