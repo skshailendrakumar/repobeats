@@ -35,7 +35,7 @@ pub fn language_color(name: &str) -> &'static str {
 }
 
 /// The main language of a repository.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 pub struct PinLanguage {
     pub name: String,
     /// `#rrggbb`.
@@ -43,7 +43,7 @@ pub struct PinLanguage {
 }
 
 /// Everything the pin card shows about a repository.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 pub struct PinData {
     /// `octocat/hello-world`, as GitHub spells it.
     pub name_with_owner: String,
