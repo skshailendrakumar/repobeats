@@ -36,6 +36,58 @@ pub enum CardKind {
     Chat,
 }
 
+/// One card: its id (`card=`), the name in the top bar and its route on the server.
+#[derive(Clone, Copy, Debug)]
+pub struct CardInfo {
+    pub kind: CardKind,
+    pub id: &'static str,
+    pub name: &'static str,
+    pub route: &'static str,
+}
+
+const fn info(
+    kind: CardKind,
+    id: &'static str,
+    name: &'static str,
+    route: &'static str,
+) -> CardInfo {
+    CardInfo {
+        kind,
+        id,
+        name,
+        route,
+    }
+}
+
+/// Every card, in the order of the top bar.
+pub const CARDS: [CardInfo; 13] = [
+    info(CardKind::Graph, "graph", "Graph", "/"),
+    info(CardKind::Languages, "languages", "Languages", "/languages"),
+    info(CardKind::Overview, "overview", "Overview", "/overview"),
+    info(CardKind::Activity, "activity", "Activity", "/activity"),
+    info(
+        CardKind::Contributors,
+        "contributors",
+        "Contributors",
+        "/contributors",
+    ),
+    info(CardKind::Streak, "streak", "Streak", "/streak"),
+    info(CardKind::Stats, "stats", "Stats", "/stats"),
+    info(CardKind::Pin, "pin", "Pin", "/pin"),
+    info(CardKind::Gist, "gist", "Gist", "/gist"),
+    info(CardKind::Trophy, "trophy", "Trophy", "/trophy"),
+    info(CardKind::Hero, "hero", "Hero", "/hero"),
+    info(CardKind::Arcade, "arcade", "Arcade", "/arcade"),
+    info(CardKind::Chat, "chat", "Chat", "/chat"),
+];
+
+/// Every card id, as `a, b or c`.
+pub fn card_ids() -> String {
+    let ids: Vec<_> = CARDS.iter().map(|card| card.id).collect();
+    let (last, rest) = ids.split_last().expect("there are cards");
+    format!("{} or {last}", rest.join(", "))
+}
+
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum CardSize {
