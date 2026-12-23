@@ -9,20 +9,20 @@
 use super::*;
 use serde_json::{Value, json};
 
-const ERROR: &str = "error";
+pub(crate) const ERROR: &str = "error";
 const IGNORED: &str = "ignored";
-const CLAMPED: &str = "clamped";
+pub(crate) const CLAMPED: &str = "clamped";
 
-fn flag(name: &str, default: bool) -> Value {
+pub(crate) fn flag(name: &str, default: bool) -> Value {
     json!({ "name": name, "type": "boolean", "default": default })
 }
 
-fn text(name: &str) -> Value {
+pub(crate) fn text(name: &str) -> Value {
     json!({ "name": name, "type": "string", "default": null })
 }
 
 /// What the card is about, such as `username` or `repo`.
-fn target(name: &str, required: bool) -> Value {
+pub(crate) fn target(name: &str, required: bool) -> Value {
     json!({ "name": name, "type": "string", "default": null, "required": required })
 }
 
@@ -48,7 +48,13 @@ fn number(
     })
 }
 
-fn integer(name: &str, default: impl Into<Value>, min: u32, max: u32, out_of_range: &str) -> Value {
+pub(crate) fn integer(
+    name: &str,
+    default: impl Into<Value>,
+    min: u32,
+    max: u32,
+    out_of_range: &str,
+) -> Value {
     let (min, max) = (f64::from(min), f64::from(max));
     number(
         name,
@@ -70,13 +76,13 @@ fn labelled(list: impl IntoIterator<Item = Value>) -> Vec<Value> {
         .collect()
 }
 
-fn ids(ids: &[&str]) -> Vec<Value> {
+pub(crate) fn ids(ids: &[&str]) -> Vec<Value> {
     ids.iter()
         .map(|id| json!({ "id": id, "label": id }))
         .collect()
 }
 
-fn one_of(name: &str, values: Vec<Value>, default: impl Into<Value>) -> Value {
+pub(crate) fn one_of(name: &str, values: Vec<Value>, default: impl Into<Value>) -> Value {
     json!({ "name": name, "type": "enum", "default": default.into(), "values": values })
 }
 
@@ -85,7 +91,7 @@ fn many(name: &str, values: Vec<Value>) -> Value {
     json!({ "name": name, "type": "list", "default": null, "values": values })
 }
 
-fn color(name: &str, gradient: bool, invalid: &str) -> Value {
+pub(crate) fn color(name: &str, gradient: bool, invalid: &str) -> Value {
     json!({
         "name": name,
         "type": "color",
@@ -96,7 +102,7 @@ fn color(name: &str, gradient: bool, invalid: &str) -> Value {
 }
 
 /// The theme and, for a translated card, the language.
-fn look(kind: CardKind, theme: &str) -> Vec<Value> {
+pub(crate) fn look(kind: CardKind, theme: &str) -> Vec<Value> {
     let mut options = vec![one_of("theme", labelled(themes_of(kind)), theme)];
     if let Some(Value::Array(locales)) = card_locales(kind) {
         options.push(one_of("locale", labelled(locales), "en"));
@@ -104,11 +110,11 @@ fn look(kind: CardKind, theme: &str) -> Vec<Value> {
     options
 }
 
-fn animation() -> [Value; 2] {
+pub(crate) fn animation() -> [Value; 2] {
     [flag("animate", true), flag("disable_animations", false)]
 }
 
-fn size() -> Value {
+pub(crate) fn size() -> Value {
     one_of("size", ids(&["small", "medium", "large"]), "medium")
 }
 
@@ -137,45 +143,6 @@ fn repo_card(kind: CardKind, theme: &str) -> Vec<Value> {
         "tertiary_color",
     ] {
         options.push(color(name, false, ERROR));
-    }
-    options
-}
-
-fn graph() -> Vec<Value> {
-    let d = GraphOptions::default();
-    let mut options = vec![target("username", true)];
-    options.extend(look(CardKind::Graph, d.theme.id));
-    options.extend([
-        integer("days", 31, 1, 365, ERROR),
-        json!({ "name": "from", "type": "date", "default": null, "requires": "to" }),
-        json!({ "name": "to", "type": "date", "default": null, "requires": "from" }),
-        flag("area", d.area),
-        flag("grid", d.grid),
-        flag("smooth", d.smooth),
-        flag("hide_title", d.hide_title),
-        text("custom_title"),
-        one_of(
-            "labels",
-            ids(&["auto", "date", "number", "sideways", "none"]),
-            "auto",
-        ),
-        flag("hide_axis_titles", d.hide_axis_titles),
-        flag("hide_summary", d.hide_summary),
-        flag("hide_border", d.hide_border),
-        integer("radius", d.radius, 0, 16, CLAMPED),
-        integer("height", d.height, 200, 600, CLAMPED),
-        size(),
-    ]);
-    for name in [
-        "bg_color",
-        "border_color",
-        "color",
-        "title_color",
-        "line",
-        "point",
-        "area_color",
-    ] {
-        options.push(color(name, name == "bg_color", ERROR));
     }
     options
 }
@@ -546,7 +513,7 @@ fn choices<T: Copy + PartialEq>(name: &str, all: &[Choice<T>], default: T) -> Va
 /// The options of `kind`, in the order its page would list them.
 pub fn options_of(kind: CardKind) -> Vec<Value> {
     let mut options = match kind {
-        CardKind::Graph => graph(),
+        CardKind::Graph => graph_server::options(),
         CardKind::Languages => languages(),
         CardKind::Overview => repo_card(kind, RepoThemes::default().overview.id),
         CardKind::Activity => repo_card(kind, RepoThemes::default().activity.id),
@@ -567,6 +534,7 @@ pub fn options_of(kind: CardKind) -> Vec<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::graph_server::parse_request;
 
     /// Runs `query` through the parsers the route of `kind` uses.
     fn parse(kind: CardKind, query: &str) -> Result<(), ParamError> {

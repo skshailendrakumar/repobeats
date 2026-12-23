@@ -1,80 +1,109 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="814" height="360" viewBox="0 0 814 360" fill="none">
-<!-- repobeats docs: illustrative sample of card: graph (dracula), made-up data -->
-<style>text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}</style>
-<rect x=".5" y=".5" width="813" height="359" fill="#282a36" stroke="#44475a"/>
-<text x="70" y="44" font-size="18" font-weight="600" fill="#bd93f9">The Octocat's Contribution Graph</text>
-<text x="784" y="44" font-size="12" text-anchor="end" fill="#9aa0bd">68 contributions · Oct 14 – Nov 13</text>
-<line x1="70" x2="784" y1="290.0" y2="290.0" stroke="#3a3d4d"/>
-<text x="60" y="294.0" font-size="12" text-anchor="end" fill="#9aa0bd">0</text>
-<line x1="70" x2="784" y1="223.3" y2="223.3" stroke="#3a3d4d"/>
-<text x="60" y="227.3" font-size="12" text-anchor="end" fill="#9aa0bd">2</text>
-<line x1="70" x2="784" y1="156.7" y2="156.7" stroke="#3a3d4d"/>
-<text x="60" y="160.7" font-size="12" text-anchor="end" fill="#9aa0bd">4</text>
-<line x1="70" x2="784" y1="90.0" y2="90.0" stroke="#3a3d4d"/>
-<text x="60" y="94.0" font-size="12" text-anchor="end" fill="#9aa0bd">6</text>
-<path d="M70.0,290.0 C74.0,278.9 85.9,240.0 93.8,223.3 C101.7,206.7 109.7,206.7 117.6,190.0 C125.5,173.3 133.5,112.2 141.4,123.3 C149.3,134.4 157.3,240.0 165.2,256.7 C173.1,273.3 181.1,240.0 189.0,223.3 C196.9,206.7 204.9,145.6 212.8,156.7 C220.7,167.8 228.7,273.3 236.6,290.0 C244.5,290.0 252.5,273.3 260.4,256.7 C268.3,240.0 276.3,206.7 284.2,190.0 C292.1,173.3 300.1,140.0 308.0,156.7 C315.9,173.3 323.9,278.9 331.8,290.0 C339.7,290.0 347.7,240.0 355.6,223.3 C363.5,206.7 371.5,206.7 379.4,190.0 C387.3,173.3 395.3,112.2 403.2,123.3 C411.1,134.4 419.1,240.0 427.0,256.7 C434.9,273.3 442.9,240.0 450.8,223.3 C458.7,206.7 466.7,145.6 474.6,156.7 C482.5,167.8 490.5,273.3 498.4,290.0 C506.3,290.0 514.3,273.3 522.2,256.7 C530.1,240.0 538.1,206.7 546.0,190.0 C553.9,173.3 561.9,140.0 569.8,156.7 C577.7,173.3 585.7,278.9 593.6,290.0 C601.5,290.0 609.5,240.0 617.4,223.3 C625.3,206.7 633.3,206.7 641.2,190.0 C649.1,173.3 657.1,112.2 665.0,123.3 C672.9,134.4 680.9,240.0 688.8,256.7 C696.7,273.3 704.7,240.0 712.6,223.3 C720.5,206.7 728.5,145.6 736.4,156.7 C744.3,167.8 752.3,273.3 760.2,290.0 C768.1,290.0 780.0,262.2 784.0,256.7" stroke="#ff79c6" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="70.0" cy="290.0" r="3" fill="#ffb86c"/>
-<circle cx="93.8" cy="223.3" r="3" fill="#ffb86c"/>
-<circle cx="117.6" cy="190.0" r="3" fill="#ffb86c"/>
-<circle cx="141.4" cy="123.3" r="3" fill="#ffb86c"/>
-<circle cx="165.2" cy="256.7" r="3" fill="#ffb86c"/>
-<circle cx="189.0" cy="223.3" r="3" fill="#ffb86c"/>
-<circle cx="212.8" cy="156.7" r="3" fill="#ffb86c"/>
-<circle cx="236.6" cy="290.0" r="3" fill="#ffb86c"/>
-<circle cx="260.4" cy="256.7" r="3" fill="#ffb86c"/>
-<circle cx="284.2" cy="190.0" r="3" fill="#ffb86c"/>
-<circle cx="308.0" cy="156.7" r="3" fill="#ffb86c"/>
-<circle cx="331.8" cy="290.0" r="3" fill="#ffb86c"/>
-<circle cx="355.6" cy="223.3" r="3" fill="#ffb86c"/>
-<circle cx="379.4" cy="190.0" r="3" fill="#ffb86c"/>
-<circle cx="403.2" cy="123.3" r="3" fill="#ffb86c"/>
-<circle cx="427.0" cy="256.7" r="3" fill="#ffb86c"/>
-<circle cx="450.8" cy="223.3" r="3" fill="#ffb86c"/>
-<circle cx="474.6" cy="156.7" r="3" fill="#ffb86c"/>
-<circle cx="498.4" cy="290.0" r="3" fill="#ffb86c"/>
-<circle cx="522.2" cy="256.7" r="3" fill="#ffb86c"/>
-<circle cx="546.0" cy="190.0" r="3" fill="#ffb86c"/>
-<circle cx="569.8" cy="156.7" r="3" fill="#ffb86c"/>
-<circle cx="593.6" cy="290.0" r="3" fill="#ffb86c"/>
-<circle cx="617.4" cy="223.3" r="3" fill="#ffb86c"/>
-<circle cx="641.2" cy="190.0" r="3" fill="#ffb86c"/>
-<circle cx="665.0" cy="123.3" r="3" fill="#ffb86c"/>
-<circle cx="688.8" cy="256.7" r="3" fill="#ffb86c"/>
-<circle cx="712.6" cy="223.3" r="3" fill="#ffb86c"/>
-<circle cx="736.4" cy="156.7" r="3" fill="#ffb86c"/>
-<circle cx="760.2" cy="290.0" r="3" fill="#ffb86c"/>
-<circle cx="784.0" cy="256.7" r="3" fill="#ffb86c"/>
-<text x="70.0" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">14</text>
-<text x="93.8" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">15</text>
-<text x="117.6" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">16</text>
-<text x="141.4" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">17</text>
-<text x="165.2" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">18</text>
-<text x="189.0" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">19</text>
-<text x="212.8" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">20</text>
-<text x="236.6" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">21</text>
-<text x="260.4" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">22</text>
-<text x="284.2" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">23</text>
-<text x="308.0" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">24</text>
-<text x="331.8" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">25</text>
-<text x="355.6" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">26</text>
-<text x="379.4" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">27</text>
-<text x="403.2" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">28</text>
-<text x="427.0" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">29</text>
-<text x="450.8" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">30</text>
-<text x="474.6" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">31</text>
-<text x="498.4" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">1</text>
-<text x="522.2" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">2</text>
-<text x="546.0" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">3</text>
-<text x="569.8" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">4</text>
-<text x="593.6" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">5</text>
-<text x="617.4" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">6</text>
-<text x="641.2" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">7</text>
-<text x="665.0" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">8</text>
-<text x="688.8" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">9</text>
-<text x="712.6" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">10</text>
-<text x="736.4" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">11</text>
-<text x="760.2" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">12</text>
-<text x="784.0" y="310" font-size="10" text-anchor="middle" fill="#9aa0bd">13</text>
-<text x="427.0" y="342" font-size="12" text-anchor="middle" fill="#9aa0bd">Days</text>
-<text transform="translate(20 190.0) rotate(-90)" font-size="12" text-anchor="middle" fill="#9aa0bd">Contributions</text>
+<svg fill="none" height="420" viewBox="0 0 1200 420" width="1200" xmlns="http://www.w3.org/2000/svg">
+<!-- repobeats graph theme: dracula -->
+<style>
+.sans{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif,"Apple Color Emoji","Segoe UI Emoji"}.mono{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;font-size:12px;letter-spacing:-.5px}.bold{font-weight:500}.small{font-size:14px}.smaller{font-size:12px}.glow{paint-order:stroke}.in{animation:rise .5s ease-out both}@keyframes rise{from{opacity:0;transform:translateY(8px)}}.cell{animation:fade .4s ease-out both}@keyframes fade{from{opacity:0}}.bar{transform-box:fill-box;transform-origin:50% 100%;animation:grow .6s cubic-bezier(.2,.8,.2,1) both}@keyframes grow{from{transform:scaleY(0)}}.hbar,.wipe{transform-box:fill-box;transform-origin:0 50%;animation:growx .7s cubic-bezier(.2,.8,.2,1) both}@keyframes growx{from{transform:scaleX(0)}}.ping{opacity:0;transform-box:fill-box;transform-origin:center;animation:ping 2.8s ease-out 1s infinite}@keyframes ping{0%{opacity:.7;transform:scale(1)}70%,100%{opacity:0;transform:scale(2.2)}}.bob-up{animation:bob-up 2.4s ease-in-out 1.2s infinite}.bob-down{animation:bob-down 2.4s ease-in-out 1.2s infinite}@keyframes bob-up{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}@keyframes bob-down{0%,100%{transform:translateY(0)}50%{transform:translateY(2px)}}.d0{animation-delay:0ms}.w0{animation-delay:350ms}.d1{animation-delay:70ms}.w1{animation-delay:390ms}.d2{animation-delay:140ms}.w2{animation-delay:430ms}.d3{animation-delay:210ms}.w3{animation-delay:470ms}.d4{animation-delay:280ms}.w4{animation-delay:510ms}.d5{animation-delay:350ms}.w5{animation-delay:550ms}.d6{animation-delay:420ms}.w6{animation-delay:590ms}.d7{animation-delay:490ms}.w7{animation-delay:630ms}.d8{animation-delay:560ms}.w8{animation-delay:670ms}.d9{animation-delay:630ms}.w9{animation-delay:710ms}.d10{animation-delay:700ms}.w10{animation-delay:750ms}.d11{animation-delay:770ms}.w11{animation-delay:790ms}.d12{animation-delay:840ms}.w12{animation-delay:830ms}.d13{animation-delay:910ms}.w13{animation-delay:870ms}.d14{animation-delay:980ms}.w14{animation-delay:910ms}.d15{animation-delay:1050ms}.w15{animation-delay:950ms}@media (prefers-reduced-motion:reduce){*{animation:none!important}}.header{font-size:20px;font-weight:600}.summary{font-size:14px;font-weight:400}.label{font-size:12px;font-weight:600}.ct-grid{stroke-width:1px;stroke-opacity:.3;stroke-dasharray:2px}.ct-line{stroke-width:4px;stroke-linecap:butt}.ct-area{stroke:none;fill-opacity:.1}.ct-point{stroke-width:10px;stroke-linecap:round}.ct-line{stroke-dasharray:5000;animation:dash 5s ease-in-out both}@keyframes dash{from{stroke-dashoffset:5000}to{stroke-dashoffset:0}}.ct-point{animation:blink 1s ease-in-out both}@keyframes blink{from{opacity:0;transform:translateX(-20px)}to{opacity:1;transform:translateX(0)}}
+</style>
+
+<rect fill="#44475a" height="419" rx="0" stroke="#ffffff" width="1199" x="0.5" y="0.5"/>
+<text class="sans header" fill="#f8f8f2" text-anchor="middle" x="600.0" y="42.0">
+Octacate's Contribution Graph
+</text><text class="sans summary" fill="#f8f8f2" text-anchor="end" x="1150.0" y="42.0">
+435 contributions · Nov 18 – Dec 22
+</text><g><line x1="90.00" x2="90.00" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="121.18" x2="121.18" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="152.35" x2="152.35" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="183.53" x2="183.53" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="214.71" x2="214.71" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="245.88" x2="245.88" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="277.06" x2="277.06" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="308.24" x2="308.24" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="339.41" x2="339.41" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="370.59" x2="370.59" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="401.76" x2="401.76" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="432.94" x2="432.94" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="464.12" x2="464.12" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="495.29" x2="495.29" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="526.47" x2="526.47" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="557.65" x2="557.65" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="588.82" x2="588.82" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="620.00" x2="620.00" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="651.18" x2="651.18" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="682.35" x2="682.35" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="713.53" x2="713.53" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="744.71" x2="744.71" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="775.88" x2="775.88" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="807.06" x2="807.06" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="838.24" x2="838.24" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="869.41" x2="869.41" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="900.59" x2="900.59" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="931.76" x2="931.76" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="962.94" x2="962.94" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="994.12" x2="994.12" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="1025.29" x2="1025.29" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="1056.47" x2="1056.47" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="1087.65" x2="1087.65" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="1118.82" x2="1118.82" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line x1="1150.00" x2="1150.00" y1="80.00" y2="350.00" class="ct-grid" stroke="#f8f8f2"/><line y1="350.00" y2="350.00" x1="90.00" x2="1150.00" class="ct-grid" stroke="#f8f8f2"/><line y1="323.00" y2="323.00" x1="90.00" x2="1150.00" class="ct-grid" stroke="#f8f8f2"/><line y1="296.00" y2="296.00" x1="90.00" x2="1150.00" class="ct-grid" stroke="#f8f8f2"/><line y1="269.00" y2="269.00" x1="90.00" x2="1150.00" class="ct-grid" stroke="#f8f8f2"/><line y1="242.00" y2="242.00" x1="90.00" x2="1150.00" class="ct-grid" stroke="#f8f8f2"/><line y1="215.00" y2="215.00" x1="90.00" x2="1150.00" class="ct-grid" stroke="#f8f8f2"/><line y1="188.00" y2="188.00" x1="90.00" x2="1150.00" class="ct-grid" stroke="#f8f8f2"/><line y1="161.00" y2="161.00" x1="90.00" x2="1150.00" class="ct-grid" stroke="#f8f8f2"/><line y1="134.00" y2="134.00" x1="90.00" x2="1150.00" class="ct-grid" stroke="#f8f8f2"/><line y1="107.00" y2="107.00" x1="90.00" x2="1150.00" class="ct-grid" stroke="#f8f8f2"/><line y1="80.00" y2="80.00" x1="90.00" x2="1150.00" class="ct-grid" stroke="#f8f8f2"/></g><g><path d="M90.00,350.00L90.00,228.50C100.39,215.00,110.78,188.00,121.18,188.00C131.57,188.00,141.96,215.00,152.35,215.00C162.75,215.00,173.14,181.25,183.53,174.50C193.92,167.75,204.31,161.00,214.71,161.00C225.10,161.00,235.49,269.00,245.88,269.00C256.27,269.00,266.67,174.50,277.06,174.50C287.45,174.50,297.84,269.00,308.24,269.00C318.63,269.00,329.02,228.50,339.41,228.50C349.80,228.50,360.20,336.50,370.59,336.50C380.98,336.50,391.37,242.90,401.76,228.50C412.16,214.10,422.55,201.50,432.94,201.50C443.33,201.50,453.73,255.50,464.12,255.50C474.51,255.50,484.90,203.58,495.29,174.50C505.69,145.42,516.08,80.00,526.47,80.00C536.86,80.00,547.25,255.50,557.65,255.50C568.04,255.50,578.43,208.00,588.82,188.00C599.22,168.00,609.61,134.00,620.00,134.00C630.39,134.00,640.78,172.57,651.18,188.00C661.57,203.43,671.96,228.50,682.35,228.50C692.75,228.50,703.14,188.00,713.53,188.00C723.92,188.00,734.31,197.00,744.71,201.50C755.10,206.00,765.49,215.00,775.88,215.00C786.27,215.00,796.67,155.60,807.06,134.00C817.45,112.40,827.84,80.00,838.24,80.00C848.63,80.00,859.02,180.00,869.41,188.00C879.80,196.00,890.20,201.50,900.59,201.50C910.98,201.50,921.37,128.21,931.76,120.50C942.16,112.79,952.55,107.00,962.94,107.00C973.33,107.00,983.73,107.00,994.12,107.00C1004.51,107.00,1014.90,113.30,1025.29,120.50C1035.69,127.70,1046.08,174.50,1056.47,174.50C1066.86,174.50,1077.25,107.00,1087.65,107.00C1098.04,107.00,1108.43,107.00,1118.82,107.00C1129.22,107.00,1139.61,134.00,1150.00,147.50L1150.00,350.00Z" class="ct-area" fill="#ff79c6"/><path d="M90.00,228.50C100.39,215.00,110.78,188.00,121.18,188.00C131.57,188.00,141.96,215.00,152.35,215.00C162.75,215.00,173.14,181.25,183.53,174.50C193.92,167.75,204.31,161.00,214.71,161.00C225.10,161.00,235.49,269.00,245.88,269.00C256.27,269.00,266.67,174.50,277.06,174.50C287.45,174.50,297.84,269.00,308.24,269.00C318.63,269.00,329.02,228.50,339.41,228.50C349.80,228.50,360.20,336.50,370.59,336.50C380.98,336.50,391.37,242.90,401.76,228.50C412.16,214.10,422.55,201.50,432.94,201.50C443.33,201.50,453.73,255.50,464.12,255.50C474.51,255.50,484.90,203.58,495.29,174.50C505.69,145.42,516.08,80.00,526.47,80.00C536.86,80.00,547.25,255.50,557.65,255.50C568.04,255.50,578.43,208.00,588.82,188.00C599.22,168.00,609.61,134.00,620.00,134.00C630.39,134.00,640.78,172.57,651.18,188.00C661.57,203.43,671.96,228.50,682.35,228.50C692.75,228.50,703.14,188.00,713.53,188.00C723.92,188.00,734.31,197.00,744.71,201.50C755.10,206.00,765.49,215.00,775.88,215.00C786.27,215.00,796.67,155.60,807.06,134.00C817.45,112.40,827.84,80.00,838.24,80.00C848.63,80.00,859.02,180.00,869.41,188.00C879.80,196.00,890.20,201.50,900.59,201.50C910.98,201.50,921.37,128.21,931.76,120.50C942.16,112.79,952.55,107.00,962.94,107.00C973.33,107.00,983.73,107.00,994.12,107.00C1004.51,107.00,1014.90,113.30,1025.29,120.50C1035.69,127.70,1046.08,174.50,1056.47,174.50C1066.86,174.50,1077.25,107.00,1087.65,107.00C1098.04,107.00,1108.43,107.00,1118.82,107.00C1129.22,107.00,1139.61,134.00,1150.00,147.50" class="ct-line" fill="none" stroke="#ff79c6"/><line x1="90.00" y1="228.50" x2="90.01" y2="228.50" class="ct-point" stroke="#bd93f9"><title>Nov 18: 9</title></line><line x1="121.18" y1="188.00" x2="121.19" y2="188.00" class="ct-point" stroke="#bd93f9"><title>Nov 19: 12</title></line><line x1="152.35" y1="215.00" x2="152.36" y2="215.00" class="ct-point" stroke="#bd93f9"><title>Nov 20: 10</title></line><line x1="183.53" y1="174.50" x2="183.54" y2="174.50" class="ct-point" stroke="#bd93f9"><title>Nov 21: 13</title></line><line x1="214.71" y1="161.00" x2="214.72" y2="161.00" class="ct-point" stroke="#bd93f9"><title>Nov 22: 14</title></line><line x1="245.88" y1="269.00" x2="245.89" y2="269.00" class="ct-point" stroke="#bd93f9"><title>Nov 23: 6</title></line><line x1="277.06" y1="174.50" x2="277.07" y2="174.50" class="ct-point" stroke="#bd93f9"><title>Nov 24: 13</title></line><line x1="308.24" y1="269.00" x2="308.25" y2="269.00" class="ct-point" stroke="#bd93f9"><title>Nov 25: 6</title></line><line x1="339.41" y1="228.50" x2="339.42" y2="228.50" class="ct-point" stroke="#bd93f9"><title>Nov 26: 9</title></line><line x1="370.59" y1="336.50" x2="370.60" y2="336.50" class="ct-point" stroke="#bd93f9"><title>Nov 27: 1</title></line><line x1="401.76" y1="228.50" x2="401.77" y2="228.50" class="ct-point" stroke="#bd93f9"><title>Nov 28: 9</title></line><line x1="432.94" y1="201.50" x2="432.95" y2="201.50" class="ct-point" stroke="#bd93f9"><title>Nov 29: 11</title></line><line x1="464.12" y1="255.50" x2="464.13" y2="255.50" class="ct-point" stroke="#bd93f9"><title>Nov 30: 7</title></line><line x1="495.29" y1="174.50" x2="495.30" y2="174.50" class="ct-point" stroke="#bd93f9"><title>Dec 1: 13</title></line><line x1="526.47" y1="80.00" x2="526.48" y2="80.00" class="ct-point" stroke="#bd93f9"><title>Dec 2: 20</title></line><line x1="557.65" y1="255.50" x2="557.66" y2="255.50" class="ct-point" stroke="#bd93f9"><title>Dec 3: 7</title></line><line x1="588.82" y1="188.00" x2="588.83" y2="188.00" class="ct-point" stroke="#bd93f9"><title>Dec 4: 12</title></line><line x1="620.00" y1="134.00" x2="620.01" y2="134.00" class="ct-point" stroke="#bd93f9"><title>Dec 5: 16</title></line><line x1="651.18" y1="188.00" x2="651.19" y2="188.00" class="ct-point" stroke="#bd93f9"><title>Dec 6: 12</title></line><line x1="682.35" y1="228.50" x2="682.36" y2="228.50" class="ct-point" stroke="#bd93f9"><title>Dec 7: 9</title></line><line x1="713.53" y1="188.00" x2="713.54" y2="188.00" class="ct-point" stroke="#bd93f9"><title>Dec 8: 12</title></line><line x1="744.71" y1="201.50" x2="744.72" y2="201.50" class="ct-point" stroke="#bd93f9"><title>Dec 9: 11</title></line><line x1="775.88" y1="215.00" x2="775.89" y2="215.00" class="ct-point" stroke="#bd93f9"><title>Dec 10: 10</title></line><line x1="807.06" y1="134.00" x2="807.07" y2="134.00" class="ct-point" stroke="#bd93f9"><title>Dec 11: 16</title></line><line x1="838.24" y1="80.00" x2="838.25" y2="80.00" class="ct-point" stroke="#bd93f9"><title>Dec 12: 20</title></line><line x1="869.41" y1="188.00" x2="869.42" y2="188.00" class="ct-point" stroke="#bd93f9"><title>Dec 13: 12</title></line><line x1="900.59" y1="201.50" x2="900.60" y2="201.50" class="ct-point" stroke="#bd93f9"><title>Dec 14: 11</title></line><line x1="931.76" y1="120.50" x2="931.77" y2="120.50" class="ct-point" stroke="#bd93f9"><title>Dec 15: 17</title></line><line x1="962.94" y1="107.00" x2="962.95" y2="107.00" class="ct-point" stroke="#bd93f9"><title>Dec 16: 18</title></line><line x1="994.12" y1="107.00" x2="994.13" y2="107.00" class="ct-point" stroke="#bd93f9"><title>Dec 17: 18</title></line><line x1="1025.29" y1="120.50" x2="1025.30" y2="120.50" class="ct-point" stroke="#bd93f9"><title>Dec 18: 17</title></line><line x1="1056.47" y1="174.50" x2="1056.48" y2="174.50" class="ct-point" stroke="#bd93f9"><title>Dec 19: 13</title></line><line x1="1087.65" y1="107.00" x2="1087.66" y2="107.00" class="ct-point" stroke="#bd93f9"><title>Dec 20: 18</title></line><line x1="1118.82" y1="107.00" x2="1118.83" y2="107.00" class="ct-point" stroke="#bd93f9"><title>Dec 21: 18</title></line><line x1="1150.00" y1="147.50" x2="1150.01" y2="147.50" class="ct-point" stroke="#bd93f9"><title>Dec 22: 15</title></line></g><g><text class="sans label" fill="#f8f8f2" x="85.5" y="370.0">
+18
+</text><text class="sans label" fill="#f8f8f2" x="116.7" y="370.0">
+19
+</text><text class="sans label" fill="#f8f8f2" x="147.9" y="370.0">
+20
+</text><text class="sans label" fill="#f8f8f2" x="179.0" y="370.0">
+21
+</text><text class="sans label" fill="#f8f8f2" x="210.2" y="370.0">
+22
+</text><text class="sans label" fill="#f8f8f2" x="241.4" y="370.0">
+23
+</text><text class="sans label" fill="#f8f8f2" x="272.6" y="370.0">
+24
+</text><text class="sans label" fill="#f8f8f2" x="303.7" y="370.0">
+25
+</text><text class="sans label" fill="#f8f8f2" x="334.9" y="370.0">
+26
+</text><text class="sans label" fill="#f8f8f2" x="366.1" y="370.0">
+27
+</text><text class="sans label" fill="#f8f8f2" x="397.3" y="370.0">
+28
+</text><text class="sans label" fill="#f8f8f2" x="428.4" y="370.0">
+29
+</text><text class="sans label" fill="#f8f8f2" x="459.6" y="370.0">
+30
+</text><text class="sans label" fill="#f8f8f2" x="490.8" y="370.0">
+1
+</text><text class="sans label" fill="#f8f8f2" x="522.0" y="370.0">
+2
+</text><text class="sans label" fill="#f8f8f2" x="553.1" y="370.0">
+3
+</text><text class="sans label" fill="#f8f8f2" x="584.3" y="370.0">
+4
+</text><text class="sans label" fill="#f8f8f2" x="615.5" y="370.0">
+5
+</text><text class="sans label" fill="#f8f8f2" x="646.7" y="370.0">
+6
+</text><text class="sans label" fill="#f8f8f2" x="677.9" y="370.0">
+7
+</text><text class="sans label" fill="#f8f8f2" x="709.0" y="370.0">
+8
+</text><text class="sans label" fill="#f8f8f2" x="740.2" y="370.0">
+9
+</text><text class="sans label" fill="#f8f8f2" x="771.4" y="370.0">
+10
+</text><text class="sans label" fill="#f8f8f2" x="802.6" y="370.0">
+11
+</text><text class="sans label" fill="#f8f8f2" x="833.7" y="370.0">
+12
+</text><text class="sans label" fill="#f8f8f2" x="864.9" y="370.0">
+13
+</text><text class="sans label" fill="#f8f8f2" x="896.1" y="370.0">
+14
+</text><text class="sans label" fill="#f8f8f2" x="927.3" y="370.0">
+15
+</text><text class="sans label" fill="#f8f8f2" x="958.4" y="370.0">
+16
+</text><text class="sans label" fill="#f8f8f2" x="989.6" y="370.0">
+17
+</text><text class="sans label" fill="#f8f8f2" x="1020.8" y="370.0">
+18
+</text><text class="sans label" fill="#f8f8f2" x="1052.0" y="370.0">
+19
+</text><text class="sans label" fill="#f8f8f2" x="1083.1" y="370.0">
+20
+</text><text class="sans label" fill="#f8f8f2" x="1114.3" y="370.0">
+21
+</text><text class="sans label" fill="#f8f8f2" x="1145.5" y="370.0">
+22
+</text><text class="sans label" fill="#f8f8f2" text-anchor="end" x="80.0" y="354.5">
+0
+</text><text class="sans label" fill="#f8f8f2" text-anchor="end" x="80.0" y="327.5">
+2
+</text><text class="sans label" fill="#f8f8f2" text-anchor="end" x="80.0" y="300.5">
+4
+</text><text class="sans label" fill="#f8f8f2" text-anchor="end" x="80.0" y="273.5">
+6
+</text><text class="sans label" fill="#f8f8f2" text-anchor="end" x="80.0" y="246.5">
+8
+</text><text class="sans label" fill="#f8f8f2" text-anchor="end" x="80.0" y="219.5">
+10
+</text><text class="sans label" fill="#f8f8f2" text-anchor="end" x="80.0" y="192.5">
+12
+</text><text class="sans label" fill="#f8f8f2" text-anchor="end" x="80.0" y="165.5">
+14
+</text><text class="sans label" fill="#f8f8f2" text-anchor="end" x="80.0" y="138.5">
+16
+</text><text class="sans label" fill="#f8f8f2" text-anchor="end" x="80.0" y="111.5">
+18
+</text><text class="sans label" fill="#f8f8f2" text-anchor="end" x="80.0" y="84.5">
+20
+</text></g><text class="sans label" dominant-baseline="text-after-edge" fill="#f8f8f2" text-anchor="middle" x="620.00" y="400.00">
+Days
+</text><text class="sans label" dominant-baseline="hanging" fill="#f8f8f2" text-anchor="middle" transform="rotate(-90, 20.00, 215.00)" x="20.00" y="215.00">
+Contributions
+</text>
 </svg>

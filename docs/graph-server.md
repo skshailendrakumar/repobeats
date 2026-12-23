@@ -71,11 +71,33 @@ A `Dockerfile.server` is included.
 
 | Address | Returns |
 | --- | --- |
-| `GET /cards` | Every card: `id`, `name`, `route`. |
+| `GET /cards` | Every card: `id`, `name`, `route`. Needs a key. |
 | `GET /themes?card=NAME` | The themes of a card. |
 | `GET /locales?card=NAME` | The translated languages of a card. |
 | `GET /arcade/games` | The arcade games: `id`, `name`, `description`, `options`. |
-| `GET /options?card=NAME` | The options of a card: `name`, `type`, `default`, and `values` or `min`/`max`. `invalid` and `out_of_range` say what a wrong value does. |
-| `GET /api/calendar?user=NAME` | The contributions of the last year: `user`, `name`, `from`, `to`, `total`, `days`. |
+| `GET /arcade/options` | The options of the arcade card, for its page. |
+| `GET /options?card=NAME` | `{"card", "options"}`: every option of the card with `name`, `type`, `default`, and `values` or `min`/`max`. `invalid` and `out_of_range` say what a wrong value does. Needs a key. |
+| `GET /options?card=NAME&option=OPTION` | One option: `{"card", "option", "type", "default", ...}`. `option=theme` lists every theme with its colors, `option=locale` every language. Needs a key. |
+| `GET /api/calendar?user=NAME` | The contributions of the last year: `user`, `name`, `from`, `to`, `total`, `days`. Needs a key. |
 
 Add `format=json` to any card address, such as `/stats?username=NAME&format=json`, to get the data the card is drawn from. An error is then `{"error": "..."}` with the same status code. The data can hold more than the card shows, for example every contributor of a repository.
+
+## API access
+
+`/options`, `/cards`, `/api/calendar` and `format=json` need the key of a user on the allow list. The card images, the pages and the lists the pages read (`/themes`, `/locales`, `/arcade/games`, `/arcade/options`) stay open.
+
+| Setting | Default | |
+| --- | --- | --- |
+| `REPOBEATS_API_KEYS` | | The allow list: `name:key,name:key`. A key has at least 24 characters. Empty closes the API. |
+| `REPOBEATS_API_RATE_LIMIT` | `60` | How fast calls come out of a user's funnel, per minute. |
+| `REPOBEATS_API_QUEUE` | `20` | How many calls of a user the funnel holds. |
+
+Make a key with `openssl rand -hex 24`, or in PowerShell `$b = [byte[]]::new(24); [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); -join ($b | % { $_.ToString('x2') })`. Start with your own entry; to let someone else in, add `,theirname:theirkey` and restart. To remove them, delete the entry and restart.
+
+```sh
+curl -H "Authorization: Bearer YOUR_KEY" "http://localhost:5100/options?card=graph&option=theme"
+```
+
+The header `X-API-Key: YOUR_KEY` works too. A call without a valid key gets `401`.
+
+The rate limit works like a funnel, one for each user. Calls that arrive together are not refused: they wait inside and are answered one after another, one every `60 / REPOBEATS_API_RATE_LIMIT` seconds. When the funnel is full, the next call gets `429` with `Retry-After`. `x-ratelimit-remaining` is the room left. Keys and funnels are held by one server process.
