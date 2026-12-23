@@ -26,6 +26,173 @@ pub enum ArcadeGame {
     Fishing,
 }
 
+/// One game of the arcade card. [`ARCADE_GAMES`] is the only list of them: the
+/// parser, its error text, the CLI help, `GET /arcade/games` and the page read it.
+#[derive(Clone, Copy, Debug)]
+pub struct ArcadeGameInfo {
+    pub game: ArcadeGame,
+    /// The value of `game=`.
+    pub id: &'static str,
+    /// Other spellings the parser accepts.
+    pub aliases: &'static [&'static str],
+    pub name: &'static str,
+    pub description: &'static str,
+    /// The options only some games have, from [`GAME_OPTIONS`].
+    pub options: &'static [&'static str],
+}
+
+/// The options that a game has to list to get them.
+pub const GAME_OPTIONS: [&str; 3] = ["view", "fill", "pick"];
+
+const fn game(
+    game: ArcadeGame,
+    id: &'static str,
+    name: &'static str,
+    description: &'static str,
+) -> ArcadeGameInfo {
+    ArcadeGameInfo {
+        game,
+        id,
+        aliases: &[],
+        name,
+        description,
+        options: &[],
+    }
+}
+
+pub const ARCADE_GAMES: [ArcadeGameInfo; 7] = [
+    ArcadeGameInfo {
+        options: &GAME_OPTIONS,
+        ..game(
+            ArcadeGame::Crane,
+            "crane",
+            "Container crane",
+            "A crane stacks one container per active day, bottom row first.",
+        )
+    },
+    game(
+        ArcadeGame::Snake,
+        "snake",
+        "Snake",
+        "A snake eats the active days, then they grow back.",
+    ),
+    game(
+        ArcadeGame::Bricks,
+        "bricks",
+        "Brick breaker",
+        "A paddle and a ball break every active day like a brick.",
+    ),
+    ArcadeGameInfo {
+        aliases: &["pac-man"],
+        ..game(
+            ArcadeGame::Pacman,
+            "pacman",
+            "Pac-Man",
+            "Pac-Man eats the active days while four ghosts wander the board.",
+        )
+    },
+    game(
+        ArcadeGame::Tetris,
+        "tetris",
+        "Tetris",
+        "Pieces fall and stack above the calendar: one per five active days, more where the weeks are busy.",
+    ),
+    game(
+        ArcadeGame::Race,
+        "race",
+        "Car race",
+        "Seven cars, one per weekday. Every day is a boost pad: the more commits that day, the faster the car crosses it. The weekday with the most commits wins.",
+    ),
+    game(
+        ArcadeGame::Fishing,
+        "fishing",
+        "Fishing",
+        "Every active day is a fish, as big and bright as its color. A ship catches them all.",
+    ),
+];
+
+impl ArcadeGame {
+    /// This game's row of [`ARCADE_GAMES`].
+    pub fn info(self) -> &'static ArcadeGameInfo {
+        ARCADE_GAMES
+            .iter()
+            .find(|info| info.game == self)
+            .expect("every game is in ARCADE_GAMES")
+    }
+}
+
+/// A value of `view`, `fill` or `pick`, and its label on the page.
+#[derive(Clone, Copy, Debug)]
+pub struct Choice<T> {
+    pub value: T,
+    pub id: &'static str,
+    pub label: &'static str,
+    pub aliases: &'static [&'static str],
+}
+
+const fn choice<T>(value: T, id: &'static str, label: &'static str) -> Choice<T> {
+    Choice {
+        value,
+        id,
+        label,
+        aliases: &[],
+    }
+}
+
+pub const ARCADE_VIEWS: [Choice<ArcadeView>; 2] = [
+    Choice {
+        aliases: &["2d"],
+        ..choice(ArcadeView::Flat, "flat", "Flat")
+    },
+    choice(ArcadeView::Iso, "3d", "3D"),
+];
+
+pub const ARCADE_FILLS: [Choice<ArcadeFill>; 3] = [
+    choice(ArcadeFill::Layers, "layers", "Bottom row first"),
+    choice(ArcadeFill::Columns, "columns", "Random weeks, bottom up"),
+    choice(ArcadeFill::Weeks, "weeks", "Random weeks"),
+];
+
+pub const ARCADE_PICKS: [Choice<ArcadePick>; 2] = [
+    choice(
+        ArcadePick::Multiple,
+        "multiple",
+        "Multiple: a whole day at a time",
+    ),
+    choice(
+        ArcadePick::Single,
+        "single",
+        "Single: one block (commit) at a time",
+    ),
+];
+
+pub const ARCADE_SPEED_MIN: f64 = 0.25;
+pub const ARCADE_SPEED_MAX: f64 = 4.0;
+
+/// `a, b or c`.
+fn one_of(ids: &[&str]) -> String {
+    match ids.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} or {last}", rest.join(", ")),
+        _ => ids.concat(),
+    }
+}
+
+fn pick_choice<T: Copy>(
+    name: &'static str,
+    value: &str,
+    choices: &[Choice<T>],
+) -> Result<T, ParamError> {
+    let lower = value.to_ascii_lowercase();
+    choices
+        .iter()
+        .find(|c| c.id == lower || c.aliases.contains(&lower.as_str()))
+        .map(|c| c.value)
+        .ok_or_else(|| {
+            let ids: Vec<_> = choices.iter().map(|c| c.id).collect();
+            invalid(name, value, &format!("use {}", one_of(&ids)))
+        })
+}
+
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum ArcadeView {
     #[default]
@@ -102,30 +269,16 @@ impl ArcadeOptions {
             let lower = value.to_ascii_lowercase();
             match name.to_ascii_lowercase().as_str() {
                 "game" => {
-                    options.game = match lower.as_str() {
-                        "crane" => ArcadeGame::Crane,
-                        "snake" => ArcadeGame::Snake,
-                        "bricks" => ArcadeGame::Bricks,
-                        "pacman" | "pac-man" => ArcadeGame::Pacman,
-                        "tetris" => ArcadeGame::Tetris,
-                        "race" => ArcadeGame::Race,
-                        "fishing" => ArcadeGame::Fishing,
-                        _ => {
-                            return Err(invalid(
-                                "game",
-                                value,
-                                "use crane, snake, bricks, pacman, tetris, race or fishing",
-                            ));
-                        }
-                    };
+                    options.game = ARCADE_GAMES
+                        .iter()
+                        .find(|g| g.id == lower || g.aliases.contains(&lower.as_str()))
+                        .map(|g| g.game)
+                        .ok_or_else(|| {
+                            let ids: Vec<_> = ARCADE_GAMES.iter().map(|g| g.id).collect();
+                            invalid("game", value, &format!("use {}", one_of(&ids)))
+                        })?;
                 }
-                "view" => {
-                    options.view = match lower.as_str() {
-                        "flat" | "2d" => ArcadeView::Flat,
-                        "3d" => ArcadeView::Iso,
-                        _ => return Err(invalid("view", value, "use flat or 3d")),
-                    };
-                }
+                "view" => options.view = pick_choice("view", value, &ARCADE_VIEWS)?,
                 "theme" => {
                     options.theme = find_theme(value)
                         .ok_or_else(|| invalid("theme", value, &format!("use {}", theme_ids())))?;
@@ -134,24 +287,11 @@ impl ArcadeOptions {
                     options.speed = lower
                         .parse::<f64>()
                         .ok()
-                        .filter(|speed| (0.25..=4.0).contains(speed))
+                        .filter(|speed| (ARCADE_SPEED_MIN..=ARCADE_SPEED_MAX).contains(speed))
                         .ok_or_else(|| invalid("speed", value, "use a number from 0.25 to 4"))?;
                 }
-                "fill" => {
-                    options.fill = match lower.as_str() {
-                        "layers" => ArcadeFill::Layers,
-                        "columns" => ArcadeFill::Columns,
-                        "weeks" => ArcadeFill::Weeks,
-                        _ => return Err(invalid("fill", value, "use layers, columns or weeks")),
-                    };
-                }
-                "pick" => {
-                    options.pick = match lower.as_str() {
-                        "multiple" => ArcadePick::Multiple,
-                        "single" => ArcadePick::Single,
-                        _ => return Err(invalid("pick", value, "use multiple or single")),
-                    };
-                }
+                "fill" => options.fill = pick_choice("fill", value, &ARCADE_FILLS)?,
+                "pick" => options.pick = pick_choice("pick", value, &ARCADE_PICKS)?,
                 "seed" => {
                     options.seed = lower
                         .parse()
@@ -161,7 +301,7 @@ impl ArcadeOptions {
                 _ => {}
             }
         }
-        if options.view == ArcadeView::Iso && options.game != ArcadeGame::Crane {
+        if options.view == ArcadeView::Iso && !options.game.info().options.contains(&"view") {
             return Err(ParamError::Conflict(
                 "`view=3d` is only for `game=crane`; every other game is 2D",
             ));

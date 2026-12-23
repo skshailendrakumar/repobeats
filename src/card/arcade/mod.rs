@@ -13,7 +13,7 @@
 //! - `snake/`: the snake
 //! - `bricks/`: the brick breaker
 //! - `pacman/`: Pac-Man eats the active days while four ghosts wander
-//! - `tetris/`: tetrominoes fall and stack on the calendar, one piece per four
+//! - `tetris/`: tetrominoes fall and stack on the calendar, one piece per five
 //!   active days
 //! - `race/`: seven cars, one per weekday lane; active days are boost pads
 //! - `fishing/`: every active day is a fish and a boat catches them
@@ -21,7 +21,8 @@
 //!   `crane/2d/` is the flat view and `crane/3d/` the isometric one
 //!
 //! To add a game: make a folder with a `mod.rs`, add a variant to [`ArcadeGame`]
-//! in `options.rs`, and add one arm to the `match` in [`render_arcade`].
+//! and its row to [`ARCADE_GAMES`] in `options.rs`, and add one arm to the
+//! `match` in [`render_arcade`]. `cargo test` then says which docs miss it.
 //!
 //! The data is fetched by `Collector::contributions` in `src/collector.rs`.
 //! The animations are SMIL, so the card works in a README without scripts.
@@ -38,7 +39,11 @@ mod snake;
 mod tetris;
 mod theme;
 
-pub use options::{ArcadeFill, ArcadeGame, ArcadeOptions, ArcadePick, ArcadeView};
+pub use options::{
+    ARCADE_FILLS, ARCADE_GAMES, ARCADE_PICKS, ARCADE_SPEED_MAX, ARCADE_SPEED_MIN, ARCADE_VIEWS,
+    ArcadeFill, ArcadeGame, ArcadeGameInfo, ArcadeOptions, ArcadePick, ArcadeView, Choice,
+    GAME_OPTIONS,
+};
 pub use theme::{ARCADE_THEMES, ArcadeTheme, find_theme as find_arcade_theme};
 
 use crate::{card::CardOptions, model::ContributionCalendar};
