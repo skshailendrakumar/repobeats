@@ -47,7 +47,7 @@ GITHUB_TOKEN=ghp_xxx cargo run --release --bin repobeats -- --card arcade --user
   --arcade-options "game=snake&theme=ocean" --filename snake.svg
 ```
 
-HTTP server: `GET /arcade?username=YOUR_NAME&game=crane&view=3d`. Open `/arcade` without a username for the page that builds the card URL.
+HTTP server: `GET /arcade?username=YOUR_NAME&game=crane&view=3d`. Open `/arcade` without a username for the page that builds the card URL. `GET /arcade/games` lists the games and `GET /options?card=arcade` the options, both as JSON. Add `format=json` to the card URL to get the calendar instead of the SVG.
 
 ## Options
 
