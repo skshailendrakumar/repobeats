@@ -14,7 +14,6 @@
 //! The card images and the pages are not part of this.
 
 use super::*;
-use std::sync::atomic::{AtomicU32, Ordering};
 use tokio::sync::{Mutex as Neck, MutexGuard};
 use tokio::time::{Instant as Clock, sleep_until};
 
@@ -28,7 +27,7 @@ const DEFAULT_QUEUE: u32 = 20;
 #[derive(Default)]
 struct Funnel {
     /// Calls inside: the one running and those waiting behind it.
-    inside: AtomicU32,
+    inside: Mutex<u32>,
     /// Held by the call that is running, so the others wait in the order they
     /// came. It keeps when the last one started.
     neck: Neck<Option<Clock>>,
@@ -40,20 +39,19 @@ struct Place<'a>(&'a Funnel);
 
 impl Drop for Place<'_> {
     fn drop(&mut self) {
-        self.0.inside.fetch_sub(1, Ordering::SeqCst);
+        *self.0.inside.lock().unwrap() -= 1;
     }
 }
 
 impl Funnel {
     /// Takes a place, with the room then left, or `None` when it is full.
     fn enter(&self, capacity: u32) -> Option<(Place<'_>, u32)> {
-        let before = self
-            .inside
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |inside| {
-                (inside < capacity).then_some(inside + 1)
-            })
-            .ok()?;
-        Some((Place(self), capacity - before - 1))
+        let mut inside = self.inside.lock().unwrap();
+        if *inside >= capacity {
+            return None;
+        }
+        *inside += 1;
+        Some((Place(self), capacity - *inside))
     }
 
     /// Waits for this call's turn, at least `gap` after the one before started.
