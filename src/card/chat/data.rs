@@ -70,14 +70,14 @@ impl ChatAvatar {
 }
 
 /// A repository, for the "right now" answer.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 pub struct ChatRepo {
     pub name: String,
     pub description: Option<String>,
 }
 
 /// What GitHub says about the person.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, serde::Serialize)]
 pub struct ChatData {
     pub login: String,
     /// The display name, or the login when there is none.
@@ -93,6 +93,7 @@ pub struct ChatData {
     pub languages: Vec<String>,
     pub latest: Option<ChatRepo>,
     pub avatar_url: Option<String>,
+    #[serde(skip)]
     pub avatar: Option<ChatAvatar>,
 }
 

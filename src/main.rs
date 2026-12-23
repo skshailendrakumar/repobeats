@@ -4,15 +4,15 @@ use anyhow::{Context, Result, bail};
 use chrono::Utc;
 use repobeats::{
     card::{
-        ActivityTheme, ArcadeOptions, CardKind, CardOptions, CardRenderer, CardSize, CardStyle,
-        ChatOptions, ColorScheme, ContributorsTheme, GistOptions, GraphOptions, HeroOptions,
-        LanguagesOptions, LanguagesSubject, OverviewTheme, PeriodDays, PinOptions, StatsOptions,
-        StreakOptions, SvgCardRenderer, TrophyOptions, activity_theme_ids, compute_streak,
-        contributors_theme_ids, graph_dates, overview_theme_ids, parse_activity_locale,
-        parse_activity_theme, parse_contributors_locale, parse_contributors_theme, parse_gist_id,
-        parse_overview_locale, parse_overview_theme, render_arcade, render_chat,
-        render_contributors, render_gist, render_graph, render_hero, render_languages,
-        render_overview, render_pin, render_stats, render_streak, render_trophy,
+        ARCADE_GAMES, ActivityTheme, ArcadeOptions, CARDS, CardKind, CardOptions, CardRenderer,
+        CardSize, CardStyle, ChatOptions, ColorScheme, ContributorsTheme, GistOptions,
+        GraphOptions, HeroOptions, LanguagesOptions, LanguagesSubject, OverviewTheme, PeriodDays,
+        PinOptions, StatsOptions, StreakOptions, SvgCardRenderer, TrophyOptions,
+        activity_theme_ids, card_ids, compute_streak, contributors_theme_ids, graph_dates,
+        overview_theme_ids, parse_activity_locale, parse_activity_theme, parse_contributors_locale,
+        parse_contributors_theme, parse_gist_id, parse_overview_locale, parse_overview_theme,
+        render_arcade, render_chat, render_contributors, render_gist, render_graph, render_hero,
+        render_languages, render_overview, render_pin, render_stats, render_streak, render_trophy,
     },
     collector::Collector,
     domain::{RepositoryName, parse_username},
@@ -22,7 +22,7 @@ const USAGE: &str = "\
 repobeats: write a GitHub repository activity card to an SVG file.
 
 Usage: repobeats [--repo OWNER/NAME] [--user OWNER]
-                 [--card activity|languages|contributors|overview|graph|streak|stats|pin|gist|trophy|hero|arcade|chat]
+                 [--card {cards}]
                  [--theme light|dark|github-dimmed|dracula|nord|tokyo-night|solarized-light|
                           aurora|neon-nights|sunset|emerald|ultraviolet|
                           cyber-lime|crimson|gold-rush|bubblegum|mint-fresh|
@@ -125,11 +125,10 @@ original, cells, hide_portrait, hide_border). --hero-image PHOTO uses a local
 PNG, JPEG, GIF or WebP file instead of the profile photo.
 
 --card arcade plays the contribution calendar of a GitHub profile as a game
-(needs --user and a token): a container crane, a snake, a brick breaker, Pac-Man,
-Tetris, a car race or a fishing trip. It
-has its own themes (dark, light, auto, halloween, ocean, neon, dracula,
+(needs --user and a token): {game_names}.
+It has its own themes (dark, light, auto, halloween, ocean, neon, dracula,
 github, github-dark, github-halloween, github-halloween-dark, dracula-green). Extra
-options go in --arcade-options as a URL query string (game=crane|snake|bricks|pacman|tetris|race|fishing,
+options go in --arcade-options as a URL query string (game={games},
 view=flat|3d, theme, speed, fill=layers|columns|weeks, seed, hide_border). view=3d is
 for the crane only.
 
@@ -152,6 +151,17 @@ solarized-light today). Its extra options go in --graph-options as a URL query
 string (theme, locale, days, from, to, area, grid, smooth, hide_title, custom_title,
 hide_border, radius, height, bg_color, border_color, color, title_color, line,
 point, area_color).";
+
+/// [`USAGE`] with the lists of cards and games filled in.
+fn usage() -> String {
+    let cards: Vec<_> = CARDS.iter().map(|card| card.id).collect();
+    let games: Vec<_> = ARCADE_GAMES.iter().map(|game| game.id).collect();
+    let names: Vec<_> = ARCADE_GAMES.iter().map(|game| game.name).collect();
+    USAGE
+        .replace("{cards}", &cards.join("|"))
+        .replace("{games}", &games.join("|"))
+        .replace("{game_names}", &names.join(", "))
+}
 
 #[derive(Default)]
 struct Args {
@@ -188,7 +198,7 @@ impl Args {
         let mut iter = env::args().skip(1);
         while let Some(flag) = iter.next() {
             if matches!(flag.as_str(), "-h" | "--help") {
-                println!("{USAGE}");
+                println!("{}", usage());
                 std::process::exit(0);
             }
             let slot = match flag.as_str() {
@@ -217,7 +227,7 @@ impl Args {
                 "--chat-file" => &mut args.chat_file,
                 "--filename" => &mut args.filename,
                 "--max-pages" => &mut args.max_pages,
-                other => bail!("unknown argument `{other}`\n\n{USAGE}"),
+                other => bail!("unknown argument `{other}`\n\n{}", usage()),
             };
             *slot = Some(
                 iter.next()
@@ -323,7 +333,7 @@ async fn run() -> Result<()> {
     let mut args = Args::parse()?;
     let kind = enum_value::<CardKind>(
         pick(args.card.take(), "CARD"),
-        "card (activity, languages, contributors, overview, graph, streak, stats, pin, gist, trophy, hero, arcade or chat)",
+        &format!("card ({})", card_ids()),
     )?;
     // Every card has its own theme list, in its own folder under `src/card/`.
     let theme_arg = pick(args.theme.take(), "THEME");

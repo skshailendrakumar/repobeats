@@ -41,7 +41,7 @@ pub fn parse_gist_id(value: &str) -> Option<String> {
 }
 
 /// The main language of a gist.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 pub struct GistLanguage {
     pub name: String,
     /// `#rrggbb`.
@@ -49,7 +49,7 @@ pub struct GistLanguage {
 }
 
 /// Everything the gist card shows about a gist.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 pub struct GistData {
     /// The owner's login, `anonymous` for a gist without an owner.
     pub owner: String,

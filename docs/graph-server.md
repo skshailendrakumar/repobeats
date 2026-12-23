@@ -66,3 +66,16 @@ GitHub's GraphQL API refuses anonymous requests, so the server needs a token. A 
 > The server will draw the public contributions of any username that visitors enter, using your token's rate limit (5,000 points an hour).
 
 A `Dockerfile.server` is included.
+
+## JSON endpoints
+
+| Address | Returns |
+| --- | --- |
+| `GET /cards` | Every card: `id`, `name`, `route`. |
+| `GET /themes?card=NAME` | The themes of a card. |
+| `GET /locales?card=NAME` | The translated languages of a card. |
+| `GET /arcade/games` | The arcade games: `id`, `name`, `description`, `options`. |
+| `GET /options?card=arcade` | The arcade options, their values and defaults. Only the arcade card so far. |
+| `GET /api/calendar?user=NAME` | The contributions of the last year: `user`, `name`, `from`, `to`, `total`, `days`. |
+
+Add `format=json` to any card address, such as `/stats?username=NAME&format=json`, to get the data the card is drawn from. An error is then `{"error": "..."}` with the same status code. The data can hold more than the card shows, for example every contributor of a repository.

@@ -9,6 +9,8 @@ use crate::card::locale_code;
 #[derive(Debug)]
 pub struct ChatLocale {
     pub id: &'static str,
+    /// The language as the page lists it.
+    pub name: &'static str,
     /// Right-to-left: the conversation is mirrored, as chat apps do.
     pub rtl: bool,
     pub online: &'static str,
@@ -28,17 +30,17 @@ pub struct ChatLocale {
 }
 
 macro_rules! locale {
-    ($id:literal, $rtl:literal, [$($field:literal),* $(,)?]) => {
-        locale!(@build $id, $rtl, [$($field),*])
+    ($id:literal, $name:literal, $rtl:literal, [$($field:literal),* $(,)?]) => {
+        locale!(@build $id, $name, $rtl, [$($field),*])
     };
-    (@build $id:literal, $rtl:literal, [
+    (@build $id:literal, $name:literal, $rtl:literal, [
         $online:literal, $label:literal, $placeholder:literal,
         $q_intro:literal, $a_intro:literal, $a_intro_plain:literal,
         $q_build:literal, $a_build:literal, $q_stack:literal,
         $q_where:literal, $a_where:literal, $q_now:literal, $a_now:literal, $q_more:literal
     ]) => {
         ChatLocale {
-            id: $id, rtl: $rtl, online: $online, label: $label, placeholder: $placeholder,
+            id: $id, name: $name, rtl: $rtl, online: $online, label: $label, placeholder: $placeholder,
             q_intro: $q_intro, a_intro: $a_intro, a_intro_plain: $a_intro_plain,
             q_build: $q_build, a_build: $a_build, q_stack: $q_stack,
             q_where: $q_where, a_where: $a_where, q_now: $q_now, a_now: $a_now, q_more: $q_more,
@@ -49,6 +51,7 @@ macro_rules! locale {
 pub static CHAT_LOCALES: &[ChatLocale] = &[
     locale!(
         "en",
+        "English",
         false,
         [
             "online",
@@ -69,6 +72,7 @@ pub static CHAT_LOCALES: &[ChatLocale] = &[
     ),
     locale!(
         "hi",
+        "हिन्दी (Hindi)",
         false,
         [
             "ऑनलाइन",
@@ -89,6 +93,7 @@ pub static CHAT_LOCALES: &[ChatLocale] = &[
     ),
     locale!(
         "te",
+        "తెలుగు (Telugu)",
         false,
         [
             "ఆన్‌లైన్",
@@ -109,6 +114,7 @@ pub static CHAT_LOCALES: &[ChatLocale] = &[
     ),
     locale!(
         "es",
+        "Español",
         false,
         [
             "en línea",
@@ -129,6 +135,7 @@ pub static CHAT_LOCALES: &[ChatLocale] = &[
     ),
     locale!(
         "fr",
+        "Français",
         false,
         [
             "en ligne",
@@ -149,6 +156,7 @@ pub static CHAT_LOCALES: &[ChatLocale] = &[
     ),
     locale!(
         "de",
+        "Deutsch",
         false,
         [
             "online",
@@ -169,6 +177,7 @@ pub static CHAT_LOCALES: &[ChatLocale] = &[
     ),
     locale!(
         "pt-br",
+        "Português (Brasil)",
         false,
         [
             "online",
@@ -189,6 +198,7 @@ pub static CHAT_LOCALES: &[ChatLocale] = &[
     ),
     locale!(
         "it",
+        "Italiano",
         false,
         [
             "online",
@@ -209,6 +219,7 @@ pub static CHAT_LOCALES: &[ChatLocale] = &[
     ),
     locale!(
         "nl",
+        "Nederlands",
         false,
         [
             "online",
@@ -229,6 +240,7 @@ pub static CHAT_LOCALES: &[ChatLocale] = &[
     ),
     locale!(
         "id",
+        "Bahasa Indonesia",
         false,
         [
             "online",
@@ -249,6 +261,7 @@ pub static CHAT_LOCALES: &[ChatLocale] = &[
     ),
     locale!(
         "tr",
+        "Türkçe",
         false,
         [
             "çevrimiçi",
@@ -269,6 +282,7 @@ pub static CHAT_LOCALES: &[ChatLocale] = &[
     ),
     locale!(
         "ru",
+        "Русский",
         false,
         [
             "в сети",
@@ -289,6 +303,7 @@ pub static CHAT_LOCALES: &[ChatLocale] = &[
     ),
     locale!(
         "ar",
+        "العربية (Arabic)",
         true,
         [
             "متصل",
@@ -309,6 +324,7 @@ pub static CHAT_LOCALES: &[ChatLocale] = &[
     ),
     locale!(
         "ja",
+        "日本語",
         false,
         [
             "オンライン",
@@ -329,6 +345,7 @@ pub static CHAT_LOCALES: &[ChatLocale] = &[
     ),
     locale!(
         "cn",
+        "中文",
         false,
         [
             "在线",
@@ -349,6 +366,7 @@ pub static CHAT_LOCALES: &[ChatLocale] = &[
     ),
     locale!(
         "kr",
+        "한국어",
         false,
         [
             "온라인",

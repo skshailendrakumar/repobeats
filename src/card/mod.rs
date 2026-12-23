@@ -24,8 +24,9 @@ pub use activity::{
     render, theme_ids as activity_theme_ids,
 };
 pub use arcade::{
-    ARCADE_THEMES, ArcadeFill, ArcadeGame, ArcadeOptions, ArcadePick, ArcadeTheme, ArcadeView,
-    find_arcade_theme, render_arcade,
+    ARCADE_FILLS, ARCADE_GAMES, ARCADE_PICKS, ARCADE_SPEED_MAX, ARCADE_SPEED_MIN, ARCADE_THEMES,
+    ARCADE_VIEWS, ArcadeFill, ArcadeGame, ArcadeGameInfo, ArcadeOptions, ArcadePick, ArcadeTheme,
+    ArcadeView, Choice, GAME_OPTIONS, find_arcade_theme, render_arcade,
 };
 pub use chat::{
     AvatarSource, CHAT_LOCALES, CHAT_THEMES, ChatAvatar, ChatColors, ChatContent, ChatData,
@@ -59,7 +60,9 @@ pub use languages::{
     LanguagesLocale, LanguagesOptions, LanguagesSubject, MAX_LANGUAGES, MAX_WIDTH, MIN_WIDTH,
     StatsFormat, render_languages,
 };
-pub use options::{CardKind, CardOptions, CardSize, PeriodDays, PeriodDaysError};
+pub use options::{
+    CARDS, CardInfo, CardKind, CardOptions, CardSize, PeriodDays, PeriodDaysError, card_ids,
+};
 pub use overview::{
     OVERVIEW_LOCALES, OVERVIEW_THEMES, OverviewLocale, OverviewTheme, parse_overview_locale,
     parse_theme as parse_overview_theme, render_overview, theme_ids as overview_theme_ids,

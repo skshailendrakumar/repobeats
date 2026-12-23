@@ -1378,13 +1378,12 @@ const el = {
 
 const USER_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 
-const LOCALES = [
-    ['en', 'English'], ['hi', 'हिन्दी (Hindi)'], ['te', 'తెలుగు (Telugu)'], ['es', 'Español'],
-    ['fr', 'Français'], ['de', 'Deutsch'], ['pt-br', 'Português (Brasil)'], ['it', 'Italiano'],
-    ['nl', 'Nederlands'], ['id', 'Bahasa Indonesia'], ['tr', 'Türkçe'], ['ru', 'Русский'],
-    ['ar', 'العربية (Arabic)'], ['ja', '日本語'], ['cn', '中文'], ['kr', '한국어'],
-];
-$('locale').innerHTML = LOCALES.map(([id, name]) => `<option value="${id}">${name}</option>`).join('');
+// The languages of GET /locales?card=chat. Until they load, English alone works.
+let LOCALES = [['en', 'English']];
+const fillLocales = () => {
+    $('locale').replaceChildren(...LOCALES.map(([id, name]) => new Option(name, id)));
+};
+fillLocales();
 
 // The themes of the server. `dark` is the default. Until they load, it alone works.
 let THEMES = [{ id: 'dark', name: 'Dark', bg: '#0F1012', line: '#FF8A3D', point: '#F3EEE6' }];
@@ -1687,6 +1686,13 @@ const randomLook = () => {
 $('shuffle').addEventListener('click', randomLook);
 
 const init = async () => {
+    try {
+        const locales = await (await fetch('/locales?card=chat')).json();
+        LOCALES = locales.map((l) => [l.id, l.name]);
+        fillLocales();
+    } catch {
+        /* English still works */
+    }
     try {
         const themes = await (await fetch('/themes?card=chat')).json();
         THEMES = themes.map(themeFromServer);

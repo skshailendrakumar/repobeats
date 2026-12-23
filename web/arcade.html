@@ -1267,12 +1267,6 @@ input[type='color'].input {
                             <span class="control__label">Game</span>
                             <select class="input" id="game">
                                 <option value="crane" selected>Container crane</option>
-                                <option value="snake">Snake</option>
-                                <option value="bricks">Brick breaker</option>
-                                <option value="pacman">Pac-Man</option>
-                                <option value="tetris">Tetris</option>
-                                <option value="race">Car race</option>
-                                <option value="fishing">Fishing</option>
                             </select>
                         </label>
                         <p class="hint game-hint" id="game-hint"></p>
@@ -1280,22 +1274,18 @@ input[type='color'].input {
                             <span class="control__label">View (crane only)</span>
                             <select class="input" id="view">
                                 <option value="flat" selected>Flat</option>
-                                <option value="3d">3D</option>
                             </select>
                         </label>
                         <label class="control" id="fill-control">
                             <span class="control__label">Crane order (crane only)</span>
                             <select class="input" id="fill">
                                 <option value="layers" selected>Bottom row first</option>
-                                <option value="columns">Random weeks, bottom up</option>
-                                <option value="weeks">Random weeks</option>
                             </select>
                         </label>
                         <label class="control" id="pick-control">
                             <span class="control__label">Crane pick (crane only)</span>
                             <select class="input" id="pick">
                                 <option value="multiple" selected>Multiple: a whole day at a time</option>
-                                <option value="single">Single: one block (commit) at a time</option>
                             </select>
                         </label>
                     </div>
@@ -1548,27 +1538,30 @@ const build = async (event) => {
 };
 
 el.form.addEventListener('submit', build);
-// What each game does, shown under the game picker.
-const GAME_HINTS = {
-    crane: 'A crane stacks one container per active day, bottom row first.',
-    snake: 'A snake eats the active days, then they grow back.',
-    bricks: 'A paddle and a ball break every active day like a brick.',
-    pacman: 'Pac-Man eats the active days while four ghosts wander the board.',
-    tetris: 'Pieces fall and stack above the calendar: one per five active days, more where the weeks are busy.',
-    race: 'Seven cars, one per weekday. Every day is a boost pad: the more commits that day, the faster the car crosses it. The weekday with the most commits wins.',
-    fishing: 'Every active day is a fish, as big and bright as its color. A ship catches them all.',
-};
-// Only the crane has a view, an order and a pick mode. Every other game is 2D.
+// The games of GET /arcade/games: name, description and the options each one has.
+let games = [];
 const syncGame = () => {
-    $('game-hint').textContent = GAME_HINTS[$('game').value] || '';
-    const crane = $('game').value === 'crane';
-    if (!crane) $('view').value = 'flat';
-    $('view-control').hidden = !crane;
-    $('fill-control').hidden = !crane;
-    $('pick-control').hidden = !crane;
+    const game = games.find((g) => g.id === $('game').value);
+    if (!game) return;
+    $('game-hint').textContent = game.description;
+    for (const name of ['view', 'fill', 'pick']) {
+        $(`${name}-control`).hidden = !game.options.includes(name);
+    }
+    if (!game.options.includes('view')) $('view').value = 'flat';
+};
+// Fills a select with { id, label } entries, keeping what is chosen.
+const fillSelect = (id, entries) => {
+    const select = $(id);
+    const chosen = select.value;
+    select.replaceChildren(...entries.map((e) => new Option(e.label, e.id)));
+    select.value = chosen;
+};
+const getJson = async (url) => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Request failed (${response.status})`);
+    return response.json();
 };
 const controls = document.querySelector('.controls');
-syncGame();
 controls.addEventListener('change', () => {
     syncGame();
     onChange();
@@ -1695,6 +1688,17 @@ const init = async () => {
         syncThemeButton();
     } catch {
         /* the default theme still works */
+    }
+    try {
+        games = await getJson('/arcade/games');
+        fillSelect('game', games.map((g) => ({ id: g.id, label: g.name })));
+        const schema = await getJson('/options?card=arcade');
+        for (const option of schema) {
+            if (['view', 'fill', 'pick'].includes(option.name)) fillSelect(option.name, option.values);
+        }
+        syncGame();
+    } catch {
+        setStatus('Could not load the list of games. Reload the page to try again.', 'error');
     }
     // /arcade?open=NAME opens the page with that card built
     const user = new URLSearchParams(location.search).get('open');

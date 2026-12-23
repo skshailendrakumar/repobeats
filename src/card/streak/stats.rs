@@ -8,7 +8,7 @@
 
 use chrono::{Datelike, Days, NaiveDate, Weekday};
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Serialize)]
 pub enum StreakMode {
     /// One day with a contribution extends the streak.
     #[default]
@@ -19,14 +19,14 @@ pub enum StreakMode {
 
 /// A run of days (or weeks) and where it starts and ends. In weekly mode the
 /// dates are the Sundays that start the first and the last week.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
 pub struct Streak {
     pub start: NaiveDate,
     pub end: NaiveDate,
     pub length: u32,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 pub struct StreakStats {
     pub mode: StreakMode,
     pub total_contributions: u64,

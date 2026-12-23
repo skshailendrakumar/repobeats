@@ -12,7 +12,7 @@ use serde_json::Value;
 pub const TROPHY_QUERY: &str = "query($login:String!){user(login:$login){createdAt contributionsCollection{totalCommitContributions restrictedContributionsCount totalPullRequestReviewContributions} organizations(first:1){totalCount} followers(first:1){totalCount} openIssues:issues(states:OPEN){totalCount} closedIssues:issues(states:CLOSED){totalCount} pullRequests(first:1){totalCount} repositories(first:50,ownerAffiliations:OWNER,orderBy:{direction:DESC,field:STARGAZERS}){totalCount nodes{languages(first:2,orderBy:{direction:DESC,field:SIZE}){nodes{name}} stargazerCount createdAt}}}}";
 
 /// One of the repositories in the answer.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 pub struct TrophyRepository {
     pub stars: u64,
     pub created_at: DateTime<Utc>,
@@ -21,7 +21,7 @@ pub struct TrophyRepository {
 }
 
 /// Everything GitHub says about a user that a trophy depends on.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 pub struct TrophyData {
     pub created_at: DateTime<Utc>,
     /// Public commits of the last year.
