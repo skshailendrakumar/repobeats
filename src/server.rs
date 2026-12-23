@@ -48,8 +48,8 @@
 //! `GET /arcade?username=name` returns the arcade card (the contribution calendar
 //! as a game: `...`, `view=3d` for the crane) and `/arcade`
 //! alone the page that builds its URL. `GET /arcade/games` lists the games.
-//! `GET /cards` lists the cards, `GET /options?card=arcade` the options of the
-//! arcade card, and `GET /locales?card=` the translated languages of a card.
+//! `GET /cards` lists the cards, `GET /options?card=` the options of a
+//! card, and `GET /locales?card=` the translated languages of a card.
 //! `GET /api/calendar?user=name` returns the contributions of the last year as
 //! JSON, and every card route answers with its data when `format=json` is set.
 //! `GET /themes?card=graph|languages|overview|streak|stats|pin|gist|trophy|hero|arcade|chat` lists the themes of one card.
@@ -111,6 +111,9 @@ use repobeats::{
     params::{ParamError, invalid, parse_bool, parse_enum},
 };
 use serde::Serialize;
+
+mod options_schema;
+use options_schema::options_of;
 
 /// The top bar and the footer that every page shares (`web/partials/`).
 const HEADER: &str = include_str!("../web/partials/header.html");
@@ -1493,51 +1496,16 @@ async fn arcade_games() -> Response {
     json(StatusCode::OK, LIST_CACHE, &game_list())
 }
 
-fn choices<T: Copy + PartialEq>(name: &str, all: &[Choice<T>], default: T) -> serde_json::Value {
-    let values: Vec<_> = all
-        .iter()
-        .map(|c| serde_json::json!({ "id": c.id, "label": c.label }))
-        .collect();
-    serde_json::json!({
-        "name": name,
-        "type": "enum",
-        "default": all.iter().find(|c| c.value == default).map(|c| c.id),
-        "values": values,
-    })
-}
-
-/// The options of the arcade card, built from what its parser reads.
-fn arcade_schema() -> Vec<serde_json::Value> {
-    let default = ArcadeOptions::default();
-    let games: Vec<_> = ARCADE_GAMES
-        .iter()
-        .map(|g| serde_json::json!({ "id": g.id, "label": g.name }))
-        .collect();
-    let themes: Vec<_> = ARCADE_THEMES
-        .iter()
-        .map(|t| serde_json::json!({ "id": t.id, "label": t.name }))
-        .collect();
-    vec![
-        serde_json::json!({ "name": "game", "type": "enum", "default": default.game.info().id, "values": games }),
-        choices("view", &ARCADE_VIEWS, default.view),
-        serde_json::json!({ "name": "theme", "type": "enum", "default": default.theme.id, "values": themes }),
-        serde_json::json!({ "name": "speed", "type": "number", "default": default.speed, "min": ARCADE_SPEED_MIN, "max": ARCADE_SPEED_MAX }),
-        choices("fill", &ARCADE_FILLS, default.fill),
-        choices("pick", &ARCADE_PICKS, default.pick),
-        serde_json::json!({ "name": "seed", "type": "integer", "default": default.seed, "min": 0 }),
-        serde_json::json!({ "name": "hide_border", "type": "boolean", "default": default.hide_border }),
-    ]
-}
-
-/// `GET /options?card=arcade`: the options of a card. Only the arcade card has
-/// a schema so far.
+/// `GET /options?card=name`: the options of a card, see [`options_schema`].
 async fn options(RawQuery(query): RawQuery) -> Response {
     let card = card_param(&query.unwrap_or_default()).unwrap_or_default();
-    if card != "arcade" {
-        let error = invalid("card", &card, "use arcade");
-        return json_error(StatusCode::BAD_REQUEST, &error.to_string());
+    match CARDS.iter().find(|info| info.id == card) {
+        Some(info) => json(StatusCode::OK, LIST_CACHE, &options_of(info.kind)),
+        None => {
+            let error = invalid("card", &card, &format!("use {}", card_ids()));
+            json_error(StatusCode::BAD_REQUEST, &error.to_string())
+        }
     }
-    json(StatusCode::OK, LIST_CACHE, &arcade_schema())
 }
 
 /// `GET /api/calendar?user=name`: the contributions of the last year.
@@ -2272,24 +2240,10 @@ mod tests {
     }
 
     #[test]
-    fn the_game_list_and_the_schema_agree_with_the_parser() {
+    fn the_game_list_agrees_with_the_parser() {
         for game in game_list() {
             let id = game["id"].as_str().unwrap();
             assert!(ArcadeOptions::from_query(&format!("game={id}")).is_ok());
-        }
-        for option in arcade_schema() {
-            let name = option["name"].as_str().unwrap();
-            for value in option["values"].as_array().into_iter().flatten() {
-                let query = format!("{name}={}", value["id"].as_str().unwrap());
-                assert!(ArcadeOptions::from_query(&query).is_ok(), "{query}");
-            }
-            if let Some(default) = option["default"].as_str() {
-                let query = format!("{name}={default}");
-                assert_eq!(
-                    ArcadeOptions::from_query(&query).unwrap(),
-                    ArcadeOptions::default()
-                );
-            }
         }
     }
 
