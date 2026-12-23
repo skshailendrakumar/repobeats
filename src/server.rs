@@ -46,9 +46,12 @@
 //! the name as a dot banner, the bio and the city) and `/hero` alone the page that
 //! builds its URL.
 //! `GET /arcade?username=name` returns the arcade card (the contribution calendar
-//! as a game: `game=crane|snake|bricks|pacman|tetris|race|fishing`, `view=3d` for the crane) and `/arcade`
-//! alone the page that builds its URL.
-//! `GET /locales?card=graph|languages|activity|overview|contributors|streak|stats|trophy|pin|gist` lists the translated languages of a card.
+//! as a game: `...`, `view=3d` for the crane) and `/arcade`
+//! alone the page that builds its URL. `GET /arcade/games` lists the games.
+//! `GET /cards` lists the cards, `GET /options?card=arcade` the options of the
+//! arcade card, and `GET /locales?card=` the translated languages of a card.
+//! `GET /api/calendar?user=name` returns the contributions of the last year as
+//! JSON, and every card route answers with its data when `format=json` is set.
 //! `GET /themes?card=graph|languages|overview|streak|stats|pin|gist|trophy|hero|arcade|chat` lists the themes of one card.
 //! Every card has its own list (`GRAPH_THEMES`, `LANGUAGE_THEMES`,
 //! `STREAK_THEMES`, `STATS_THEMES`, `PIN_THEMES`, `GIST_THEMES`, `TROPHY_THEMES`,
@@ -74,29 +77,31 @@ use std::{
 use anyhow::{Context, Result};
 use axum::{
     Router,
-    extract::{RawQuery, State},
+    extract::{RawQuery, Request, State},
     http::{HeaderValue, StatusCode, header},
+    middleware::{self, Next},
     response::{Html, IntoResponse, Redirect, Response},
     routing::get,
 };
 use chrono::{Duration as Days, NaiveDate, Utc};
 use repobeats::{
     card::{
-        ACTIVITY_LOCALES, ACTIVITY_THEMES, ARCADE_THEMES, ActivityTheme, ArcadeOptions,
-        AvatarSource, CHAT_LOCALES, CHAT_THEMES, CONTRIBUTORS_LOCALES, CONTRIBUTORS_THEMES,
-        CardKind, CardOptions, CardRenderer, CardSize, ChatData, ChatLayout, ChatOptions,
-        ColorScheme, ContributorsTheme, GIST_LOCALES, GIST_THEMES, GRAPH_LOCALES, GRAPH_THEMES,
-        GistData, GistOptions, GraphOptions, HERO_THEMES, HeroData, HeroOptions, LANGUAGE_LOCALES,
-        LANGUAGE_THEMES, LanguagesOptions, LanguagesSubject, OVERVIEW_LOCALES, OVERVIEW_THEMES,
-        OverviewTheme, PIN_LOCALES, PIN_THEMES, PeriodDays, PinData, PinOptions, STATS_LOCALES,
-        STATS_THEMES, STREAK_LOCALES, STREAK_THEMES, StatsOptions, StreakOptions, SvgCardRenderer,
-        TROPHY_LOCALES, TROPHY_THEMES, TrophyData, TrophyOptions, UserStats, activity_theme_ids,
-        compute_streak, contributors_theme_ids, graph_dates, overview_theme_ids,
-        parse_activity_locale, parse_activity_theme, parse_contributors_locale,
-        parse_contributors_theme, parse_gist_id, parse_overview_locale, parse_overview_theme,
-        render_arcade, render_chat, render_contributors, render_gist, render_graph,
-        render_graph_error, render_hero, render_languages, render_overview, render_pin,
-        render_stats, render_streak, render_trophy,
+        ACTIVITY_LOCALES, ACTIVITY_THEMES, ARCADE_FILLS, ARCADE_GAMES, ARCADE_PICKS,
+        ARCADE_SPEED_MAX, ARCADE_SPEED_MIN, ARCADE_THEMES, ARCADE_VIEWS, ActivityTheme,
+        ArcadeOptions, AvatarSource, CARDS, CHAT_LOCALES, CHAT_THEMES, CONTRIBUTORS_LOCALES,
+        CONTRIBUTORS_THEMES, CardKind, CardOptions, CardRenderer, CardSize, ChatData, ChatLayout,
+        ChatOptions, Choice, ColorScheme, ContributorsTheme, GIST_LOCALES, GIST_THEMES,
+        GRAPH_LOCALES, GRAPH_THEMES, GistData, GistOptions, GraphOptions, HERO_THEMES, HeroData,
+        HeroOptions, LANGUAGE_LOCALES, LANGUAGE_THEMES, LanguagesOptions, LanguagesSubject,
+        OVERVIEW_LOCALES, OVERVIEW_THEMES, OverviewTheme, PIN_LOCALES, PIN_THEMES, PeriodDays,
+        PinData, PinOptions, STATS_LOCALES, STATS_THEMES, STREAK_LOCALES, STREAK_THEMES,
+        StatsOptions, StreakOptions, SvgCardRenderer, TROPHY_LOCALES, TROPHY_THEMES, TrophyData,
+        TrophyOptions, UserStats, activity_theme_ids, card_ids, compute_streak,
+        contributors_theme_ids, graph_dates, overview_theme_ids, parse_activity_locale,
+        parse_activity_theme, parse_contributors_locale, parse_contributors_theme, parse_gist_id,
+        parse_overview_locale, parse_overview_theme, render_arcade, render_chat,
+        render_contributors, render_gist, render_graph, render_graph_error, render_hero,
+        render_languages, render_overview, render_pin, render_stats, render_streak, render_trophy,
     },
     collector::Collector,
     domain::{RepositoryName, parse_username},
@@ -105,6 +110,7 @@ use repobeats::{
     },
     params::{ParamError, invalid, parse_bool, parse_enum},
 };
+use serde::Serialize;
 
 /// The top bar and the footer that every page shares (`web/partials/`).
 const HEADER: &str = include_str!("../web/partials/header.html");
@@ -139,9 +145,14 @@ fn compose(page: &str) -> String {
     } else {
         format!("/{name}")
     };
+    let links: Vec<_> = CARDS
+        .iter()
+        .map(|card| format!("<a href=\"{}\">{}</a>", card.route, card.name))
+        .collect();
+    let header = HEADER.replace("<!-- @cards -->", &links.join("\n        "));
     let link = format!("<a href=\"{href}\">");
-    assert!(HEADER.contains(&link), "the top bar has no link to {href}");
-    let header = HEADER.replacen(
+    assert!(header.contains(&link), "the top bar has no link to {href}");
+    let header = header.replacen(
         &link,
         &format!("<a href=\"{href}\" aria-current=\"page\">"),
         1,
@@ -276,7 +287,7 @@ impl App {
 
 /// The query string, split into the username, the card options shared with
 /// the other cards, and the graph options.
-struct Request {
+struct GraphRequest {
     username: String,
     card: CardOptions,
     graph: GraphOptions,
@@ -300,7 +311,7 @@ fn card_options<'a>(get: &impl Fn(&str) -> Option<&'a str>) -> Result<CardOption
     Ok(card)
 }
 
-fn parse_request(query: &str) -> Result<Request, ParamError> {
+fn parse_request(query: &str) -> Result<GraphRequest, ParamError> {
     let pairs = form_urlencoded::parse(query.as_bytes())
         .map(|(key, value)| (key.to_ascii_lowercase(), value.trim().to_owned()))
         .filter(|(_, value)| !value.is_empty())
@@ -320,7 +331,7 @@ fn parse_request(query: &str) -> Result<Request, ParamError> {
         .map_err(|_| invalid("username", username, "use a GitHub username"))?;
 
     let card = card_options(&get)?;
-    Ok(Request {
+    Ok(GraphRequest {
         username,
         card,
         graph: GraphOptions::from_pairs(pairs.iter().map(|(k, v)| (k.as_str(), v.as_str())))?,
@@ -539,9 +550,81 @@ fn svg(status: StatusCode, cache: &'static str, body: String) -> Response {
         .into_response()
 }
 
+/// What an error card says, kept on its response for [`errors_as_json`].
+#[derive(Clone)]
+struct ErrorMessage(String);
+
 fn failure(status: StatusCode, message: &str) -> Response {
-    svg(status, "no-store", render_graph_error(message))
+    let mut response = svg(status, "no-store", render_graph_error(message));
+    response
+        .extensions_mut()
+        .insert(ErrorMessage(message.to_owned()));
+    response
 }
+
+/// JSON any origin may read.
+fn json(status: StatusCode, cache: &'static str, body: &impl Serialize) -> Response {
+    let body = match serde_json::to_string(body) {
+        Ok(body) => body,
+        Err(error) => {
+            return failure(StatusCode::INTERNAL_SERVER_ERROR, &error.to_string());
+        }
+    };
+    (
+        status,
+        [
+            (header::CONTENT_TYPE, "application/json"),
+            (header::CACHE_CONTROL, cache),
+            (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        ],
+        body,
+    )
+        .into_response()
+}
+
+fn json_error(status: StatusCode, message: &str) -> Response {
+    json(status, "no-store", &serde_json::json!({ "error": message }))
+}
+
+/// True for `format=json`: a card route then answers with the card's data.
+fn wants_json(query: &str) -> bool {
+    form_urlencoded::parse(query.as_bytes())
+        .filter(|(key, value)| key.eq_ignore_ascii_case("format") && !value.trim().is_empty())
+        .last()
+        .is_some_and(|(_, value)| value.trim().eq_ignore_ascii_case("json"))
+}
+
+/// With `format=json`, an error card becomes `{"error": "..."}`.
+async fn errors_as_json(request: Request, next: Next) -> Response {
+    let as_json = request.uri().query().is_some_and(wants_json);
+    let response = next.run(request).await;
+    match response.extensions().get::<ErrorMessage>() {
+        Some(ErrorMessage(message)) if as_json => json_error(response.status(), message),
+        _ => response,
+    }
+}
+
+/// A calendar as JSON: one `{date, count}` per day, oldest first.
+fn calendar_json(login: &str, name: Option<&str>, days: &[(NaiveDate, u32)]) -> serde_json::Value {
+    let total: u64 = days.iter().map(|(_, count)| u64::from(*count)).sum();
+    serde_json::json!({
+        "user": login,
+        "name": name,
+        "from": days.first().map(|(date, _)| date),
+        "to": days.last().map(|(date, _)| date),
+        "total": total,
+        "days": days
+            .iter()
+            .map(|(date, count)| serde_json::json!({ "date": date, "count": count }))
+            .collect::<Vec<_>>(),
+    })
+}
+
+/// The `Cache-Control` of fetched data, the same as of the cards.
+const DATA_CACHE: &str = "public, max-age=1800";
+/// The `Cache-Control` of the lists built into the server.
+const LIST_CACHE: &str = "public, max-age=3600";
 
 /// The error card for a failed GitHub request, with a matching status code.
 fn github_failure(subject: &str, error: &anyhow::Error) -> Response {
@@ -560,7 +643,8 @@ fn github_failure(subject: &str, error: &anyhow::Error) -> Response {
 }
 
 async fn graph(State(app): State<Arc<App>>, RawQuery(query): RawQuery) -> Response {
-    let request = match parse_request(&query.unwrap_or_default()) {
+    let query = query.unwrap_or_default();
+    let request = match parse_request(&query) {
         Ok(request) => request,
         Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
     };
@@ -575,6 +659,18 @@ async fn graph(State(app): State<Arc<App>>, RawQuery(query): RawQuery) -> Respon
             return github_failure(&request.username, &error);
         }
     };
+    if wants_json(&query)
+        && let Ok((from, to)) = graph_dates(&request.graph, today)
+    {
+        let days: Vec<_> = calendar
+            .days
+            .iter()
+            .copied()
+            .filter(|(date, _)| (from..=to).contains(date))
+            .collect();
+        let body = calendar_json(&calendar.login, calendar.name.as_deref(), &days);
+        return json(StatusCode::OK, DATA_CACHE, &body);
+    }
     match render_graph(&calendar, today, request.card, &request.graph) {
         Ok(body) => svg(StatusCode::OK, "public, max-age=1800", body),
         Err(error) => failure(StatusCode::BAD_REQUEST, &error.to_string()),
@@ -688,6 +784,7 @@ async fn streak_card(app: &App, query: &str) -> Response {
         },
     };
     match compute_streak(&days, today, &options) {
+        Some(stats) if wants_json(query) => json(StatusCode::OK, DATA_CACHE, &stats),
         Some(stats) => svg(
             StatusCode::OK,
             "public, max-age=1800",
@@ -772,6 +869,9 @@ async fn stats_card(app: &App, query: &str) -> Response {
         },
     };
     let data = user.summarize(&options.exclude_repo, options.include_all_commits);
+    if wants_json(query) {
+        return json(StatusCode::OK, DATA_CACHE, &data);
+    }
     match render_stats(&data, card, &options) {
         Ok(body) => svg(StatusCode::OK, "public, max-age=1800", body),
         Err(error) => failure(StatusCode::BAD_REQUEST, &error.to_string()),
@@ -817,6 +917,9 @@ async fn pin_card(app: &App, query: &str) -> Response {
             Err(error) => return github_failure(&repository.to_string(), &error),
         },
     };
+    if wants_json(query) {
+        return json(StatusCode::OK, DATA_CACHE, &*data);
+    }
     svg(
         StatusCode::OK,
         "public, max-age=1800",
@@ -882,6 +985,9 @@ async fn gist_card(app: &App, query: &str) -> Response {
     if let Some(refusal) = refuse_owner(app, &data.owner) {
         return refusal;
     }
+    if wants_json(query) {
+        return json(StatusCode::OK, DATA_CACHE, &*data);
+    }
     svg(
         StatusCode::OK,
         "public, max-age=1800",
@@ -944,6 +1050,9 @@ async fn trophy_card(app: &App, query: &str) -> Response {
             Err(error) => return github_failure(&login, &error),
         },
     };
+    if wants_json(query) {
+        return json(StatusCode::OK, DATA_CACHE, &*data);
+    }
     svg(
         StatusCode::OK,
         "public, max-age=1800",
@@ -1008,6 +1117,9 @@ async fn hero_card(app: &App, query: &str) -> Response {
             Err(error) => return github_failure(&login, &error),
         },
     };
+    if wants_json(query) {
+        return json(StatusCode::OK, DATA_CACHE, &*data);
+    }
     svg(
         StatusCode::OK,
         "public, max-age=1800",
@@ -1059,6 +1171,10 @@ async fn arcade(State(app): State<Arc<App>>, RawQuery(query): RawQuery) -> Respo
         Ok(calendar) => calendar,
         Err(error) => return github_failure(&login, &error),
     };
+    if wants_json(&query) {
+        let body = calendar_json(&calendar.login, calendar.name.as_deref(), &calendar.days);
+        return json(StatusCode::OK, DATA_CACHE, &body);
+    }
     svg(
         StatusCode::OK,
         "public, max-age=1800",
@@ -1158,6 +1274,9 @@ async fn repository_card(app: &App, query: &str, kind: CardKind) -> Response {
                 Err(error) => return github_failure(&repository.to_string(), &error),
             },
         };
+        if wants_json(query) {
+            return json(StatusCode::OK, DATA_CACHE, &*snapshot);
+        }
         let body = if kind == CardKind::Activity {
             SvgCardRenderer.render(&snapshot, card, themes.activity)
         } else {
@@ -1179,6 +1298,9 @@ async fn repository_card(app: &App, query: &str, kind: CardKind) -> Response {
             Err(error) => return github_failure(&repository.to_string(), &error),
         },
     };
+    if wants_json(query) {
+        return json(StatusCode::OK, DATA_CACHE, &*data);
+    }
     svg(
         StatusCode::OK,
         "public, max-age=1800",
@@ -1227,6 +1349,13 @@ async fn languages_card(app: &App, query: &str) -> Response {
                     Err(error) => return github_failure(&repository.to_string(), &error),
                 },
             };
+            if wants_json(query) {
+                let body = serde_json::json!({
+                    "repository": repository.to_string(),
+                    "languages": language_list(&data, "bytes"),
+                });
+                return json(StatusCode::OK, DATA_CACHE, &body);
+            }
             render_languages(&repository, &data, card, &languages)
         }
         LanguagesTarget::User(login) => {
@@ -1252,6 +1381,15 @@ async fn languages_card(app: &App, query: &str) -> Response {
                 languages.size_weight,
                 languages.count_weight,
             );
+            if wants_json(query) {
+                // With weights other than the default these are scores, not bytes.
+                let body = serde_json::json!({
+                    "user": &login,
+                    "repositories": data.repository_count(&languages.exclude_repo),
+                    "languages": language_list(&breakdown, "score"),
+                });
+                return json(StatusCode::OK, DATA_CACHE, &body);
+            }
             let subject = LanguagesSubject::User {
                 login: &login,
                 repositories: data.repository_count(&languages.exclude_repo),
@@ -1266,48 +1404,177 @@ async fn page() -> Html<&'static str> {
     Html(PAGE.as_str())
 }
 
-/// The translated languages of one card as JSON, so its page can fill the
-/// Language dropdown: `GET /locales?card=graph` (the default), `languages`, `activity`, `overview`,
-/// `contributors`, `streak`, `stats`, `trophy`, `pin` or `gist`.
-async fn locales(RawQuery(query): RawQuery) -> Response {
-    let query = query.unwrap_or_default();
-    let card = form_urlencoded::parse(query.as_bytes())
+fn language_list(languages: &LanguageBreakdown, value: &str) -> Vec<serde_json::Value> {
+    languages
+        .iter()
+        .map(|(name, size)| serde_json::json!({ "name": name, value: size }))
+        .collect()
+}
+
+/// `card=` of a list endpoint, in lower case.
+fn card_param(query: &str) -> Option<String> {
+    form_urlencoded::parse(query.as_bytes())
         .find(|(key, _)| key.eq_ignore_ascii_case("card"))
         .map(|(_, value)| value.trim().to_ascii_lowercase())
-        .filter(|value| !value.is_empty());
-    let found = match card.as_deref() {
-        None | Some("graph") => locales_of(GRAPH_LOCALES.iter().map(|l| (l.id, l.name))),
-        Some("languages") => locales_of(LANGUAGE_LOCALES.iter().map(|l| (l.id, l.name))),
-        Some("activity") => locales_of(ACTIVITY_LOCALES.iter().map(|l| (l.id, l.name))),
-        Some("overview") => locales_of(OVERVIEW_LOCALES.iter().map(|l| (l.id, l.name))),
-        Some("contributors") => locales_of(CONTRIBUTORS_LOCALES.iter().map(|l| (l.id, l.name))),
-        Some("streak") => locales_of(STREAK_LOCALES.iter().map(|l| (l.id, l.name))),
-        Some("stats") => locales_of(STATS_LOCALES.iter().map(|l| (l.id, l.name))),
-        Some("trophy") => locales_of(TROPHY_LOCALES.iter().map(|l| (l.id, l.name))),
-        Some("pin") => locales_of(PIN_LOCALES.iter().map(|l| (l.id, l.name))),
-        Some("gist") => locales_of(GIST_LOCALES.iter().map(|l| (l.id, l.name))),
-        Some(other) => {
-            let error = invalid(
-                "card",
-                other,
-                "use graph, languages, activity, overview, contributors, streak, stats, trophy, pin or gist",
-            );
-            return (
-                StatusCode::BAD_REQUEST,
-                [(header::CONTENT_TYPE, "application/json")],
-                serde_json::json!({ "error": error.to_string() }).to_string(),
-            )
-                .into_response();
+        .filter(|value| !value.is_empty())
+}
+
+/// The translations of a card, or `None` for a card without any.
+fn card_locales(kind: CardKind) -> Option<serde_json::Value> {
+    macro_rules! list {
+        ($locales:expr) => {
+            Some(locales_of($locales.iter().map(|l| (l.id, l.name))))
+        };
+    }
+    match kind {
+        CardKind::Graph => list!(GRAPH_LOCALES),
+        CardKind::Languages => list!(LANGUAGE_LOCALES),
+        CardKind::Activity => list!(ACTIVITY_LOCALES),
+        CardKind::Overview => list!(OVERVIEW_LOCALES),
+        CardKind::Contributors => list!(CONTRIBUTORS_LOCALES),
+        CardKind::Streak => list!(STREAK_LOCALES),
+        CardKind::Stats => list!(STATS_LOCALES),
+        CardKind::Trophy => list!(TROPHY_LOCALES),
+        CardKind::Pin => list!(PIN_LOCALES),
+        CardKind::Gist => list!(GIST_LOCALES),
+        CardKind::Chat => list!(CHAT_LOCALES),
+        CardKind::Hero | CardKind::Arcade => None,
+    }
+}
+
+/// The translated languages of one card as JSON, so its page can fill the
+/// Language dropdown: `GET /locales?card=graph` (the default) or any other card
+/// that has translations.
+async fn locales(RawQuery(query): RawQuery) -> Response {
+    let card = card_param(&query.unwrap_or_default()).unwrap_or_else(|| "graph".to_owned());
+    let found = CARDS
+        .iter()
+        .find(|info| info.id == card)
+        .and_then(|info| card_locales(info.kind));
+    match found {
+        Some(found) => json(StatusCode::OK, LIST_CACHE, &found),
+        None => {
+            let ids: Vec<_> = CARDS
+                .iter()
+                .filter(|info| card_locales(info.kind).is_some())
+                .map(|info| info.id)
+                .collect();
+            let error = invalid("card", &card, &format!("use one of {}", ids.join(", ")));
+            json_error(StatusCode::BAD_REQUEST, &error.to_string())
         }
+    }
+}
+
+/// `GET /cards`: every card with its id, name and route.
+async fn cards() -> Response {
+    let list: Vec<_> = CARDS
+        .iter()
+        .map(|card| serde_json::json!({ "id": card.id, "name": card.name, "route": card.route }))
+        .collect();
+    json(StatusCode::OK, LIST_CACHE, &list)
+}
+
+fn game_list() -> Vec<serde_json::Value> {
+    ARCADE_GAMES
+        .iter()
+        .map(|game| {
+            serde_json::json!({
+                "id": game.id,
+                "name": game.name,
+                "description": game.description,
+                "options": game.options,
+            })
+        })
+        .collect()
+}
+
+/// `GET /arcade/games`: the games of the arcade card.
+async fn arcade_games() -> Response {
+    json(StatusCode::OK, LIST_CACHE, &game_list())
+}
+
+fn choices<T: Copy + PartialEq>(name: &str, all: &[Choice<T>], default: T) -> serde_json::Value {
+    let values: Vec<_> = all
+        .iter()
+        .map(|c| serde_json::json!({ "id": c.id, "label": c.label }))
+        .collect();
+    serde_json::json!({
+        "name": name,
+        "type": "enum",
+        "default": all.iter().find(|c| c.value == default).map(|c| c.id),
+        "values": values,
+    })
+}
+
+/// The options of the arcade card, built from what its parser reads.
+fn arcade_schema() -> Vec<serde_json::Value> {
+    let default = ArcadeOptions::default();
+    let games: Vec<_> = ARCADE_GAMES
+        .iter()
+        .map(|g| serde_json::json!({ "id": g.id, "label": g.name }))
+        .collect();
+    let themes: Vec<_> = ARCADE_THEMES
+        .iter()
+        .map(|t| serde_json::json!({ "id": t.id, "label": t.name }))
+        .collect();
+    vec![
+        serde_json::json!({ "name": "game", "type": "enum", "default": default.game.info().id, "values": games }),
+        choices("view", &ARCADE_VIEWS, default.view),
+        serde_json::json!({ "name": "theme", "type": "enum", "default": default.theme.id, "values": themes }),
+        serde_json::json!({ "name": "speed", "type": "number", "default": default.speed, "min": ARCADE_SPEED_MIN, "max": ARCADE_SPEED_MAX }),
+        choices("fill", &ARCADE_FILLS, default.fill),
+        choices("pick", &ARCADE_PICKS, default.pick),
+        serde_json::json!({ "name": "seed", "type": "integer", "default": default.seed, "min": 0 }),
+        serde_json::json!({ "name": "hide_border", "type": "boolean", "default": default.hide_border }),
+    ]
+}
+
+/// `GET /options?card=arcade`: the options of a card. Only the arcade card has
+/// a schema so far.
+async fn options(RawQuery(query): RawQuery) -> Response {
+    let card = card_param(&query.unwrap_or_default()).unwrap_or_default();
+    if card != "arcade" {
+        let error = invalid("card", &card, "use arcade");
+        return json_error(StatusCode::BAD_REQUEST, &error.to_string());
+    }
+    json(StatusCode::OK, LIST_CACHE, &arcade_schema())
+}
+
+/// `GET /api/calendar?user=name`: the contributions of the last year.
+async fn api_calendar(State(app): State<Arc<App>>, RawQuery(query): RawQuery) -> Response {
+    let query = query.unwrap_or_default();
+    let user = form_urlencoded::parse(query.as_bytes())
+        .filter(|(key, value)| {
+            (key.eq_ignore_ascii_case("user") || key.eq_ignore_ascii_case("username"))
+                && !value.trim().is_empty()
+        })
+        .last()
+        .map(|(_, value)| value.trim().to_owned());
+    let Some(user) = user else {
+        let error = ParamError::Missing("user");
+        return json_error(StatusCode::BAD_REQUEST, &error.to_string());
     };
-    (
-        [
-            (header::CONTENT_TYPE, "application/json"),
-            (header::CACHE_CONTROL, "public, max-age=3600"),
-        ],
-        found.to_string(),
-    )
-        .into_response()
+    let Ok(login) = parse_username(&user) else {
+        let error = invalid("user", &user, "use a GitHub username");
+        return json_error(StatusCode::BAD_REQUEST, &error.to_string());
+    };
+    let result = match refuse_owner(&app, &login) {
+        Some(refusal) => Err(refusal),
+        None => app
+            .calendar(&login, Utc::now().date_naive())
+            .await
+            .map_err(|error| github_failure(&login, &error)),
+    };
+    match result {
+        Ok(calendar) => {
+            let body = calendar_json(&calendar.login, calendar.name.as_deref(), &calendar.days);
+            json(StatusCode::OK, DATA_CACHE, &body)
+        }
+        Err(refusal) => match refusal.extensions().get::<ErrorMessage>() {
+            Some(ErrorMessage(message)) => json_error(refusal.status(), message),
+            None => refusal,
+        },
+    }
 }
 
 fn locales_of(locales: impl Iterator<Item = (&'static str, &'static str)>) -> serde_json::Value {
@@ -1320,37 +1587,18 @@ fn locales_of(locales: impl Iterator<Item = (&'static str, &'static str)>) -> se
 /// `GET /themes?card=graph` (the default), `languages`, `overview`, `activity`
 /// or `contributors`. Each card's list lives in its own folder under `src/card/`.
 async fn themes(RawQuery(query): RawQuery) -> Response {
-    let query = query.unwrap_or_default();
-    let card = form_urlencoded::parse(query.as_bytes())
-        .find(|(key, _)| key.eq_ignore_ascii_case("card"))
-        .map(|(_, value)| value.trim().to_ascii_lowercase())
-        .filter(|value| !value.is_empty());
-    let kind = match card {
+    let kind = match card_param(&query.unwrap_or_default()) {
         None => CardKind::Graph,
-        Some(card) => match parse_enum::<CardKind>(
-            "card",
-            &card,
-            "use graph, languages, overview, streak, stats, pin, gist, trophy, hero, arcade, chat, activity or contributors",
-        ) {
-            Ok(kind) => kind,
-            Err(error) => {
-                return (
-                    StatusCode::BAD_REQUEST,
-                    [(header::CONTENT_TYPE, "application/json")],
-                    serde_json::json!({ "error": error.to_string() }).to_string(),
-                )
-                    .into_response();
+        // `parse_enum` only takes a fixed hint, and this one is built from [`CARDS`].
+        Some(card) => match CARDS.iter().find(|info| info.id == card) {
+            Some(info) => info.kind,
+            None => {
+                let error = invalid("card", &card, &format!("use {}", card_ids()));
+                return json_error(StatusCode::BAD_REQUEST, &error.to_string());
             }
         },
     };
-    (
-        [
-            (header::CONTENT_TYPE, "application/json"),
-            (header::CACHE_CONTROL, "public, max-age=3600"),
-        ],
-        serde_json::Value::Array(themes_of(kind)).to_string(),
-    )
-        .into_response()
+    json(StatusCode::OK, LIST_CACHE, &themes_of(kind))
 }
 
 /// `/chat`: the chat card of `username`, or the page that builds its URL.
@@ -1420,6 +1668,9 @@ async fn chat_card(app: &App, query: &str) -> Response {
             Err(error) => return github_failure(&login, &error),
         },
     };
+    if wants_json(query) {
+        return json(StatusCode::OK, DATA_CACHE, &*data);
+    }
     svg(
         StatusCode::OK,
         "public, max-age=1800",
@@ -1730,6 +1981,10 @@ async fn main() -> Result<()> {
         .route("/trophy", get(trophy))
         .route("/hero", get(hero))
         .route("/arcade", get(arcade))
+        .route("/arcade/games", get(arcade_games))
+        .route("/cards", get(cards))
+        .route("/options", get(options))
+        .route("/api/calendar", get(api_calendar))
         .route(
             "/arcade.html",
             get(|RawQuery(query): RawQuery| async move { moved("/arcade", query) }),
@@ -1784,6 +2039,7 @@ async fn main() -> Result<()> {
         .route("/logo.svg", get(logo))
         .route("/main-logo.svg", get(main_logo))
         .route("/healthz", get(health))
+        .layer(middleware::from_fn(errors_as_json))
         .with_state(app);
 
     let port = env::var("PORT")
@@ -2004,6 +2260,37 @@ mod tests {
         assert!(!is_token_failure(
             "GitHub returned 404 for trophy: user `x` does not exist"
         ));
+    }
+
+    #[test]
+    fn only_format_json_asks_for_data() {
+        assert!(wants_json("user=a&format=json"));
+        assert!(wants_json("FORMAT=JSON"));
+        assert!(!wants_json("user=a"));
+        assert!(!wants_json("format=svg"));
+        assert!(!wants_json("number_format=long"));
+    }
+
+    #[test]
+    fn the_game_list_and_the_schema_agree_with_the_parser() {
+        for game in game_list() {
+            let id = game["id"].as_str().unwrap();
+            assert!(ArcadeOptions::from_query(&format!("game={id}")).is_ok());
+        }
+        for option in arcade_schema() {
+            let name = option["name"].as_str().unwrap();
+            for value in option["values"].as_array().into_iter().flatten() {
+                let query = format!("{name}={}", value["id"].as_str().unwrap());
+                assert!(ArcadeOptions::from_query(&query).is_ok(), "{query}");
+            }
+            if let Some(default) = option["default"].as_str() {
+                let query = format!("{name}={default}");
+                assert_eq!(
+                    ArcadeOptions::from_query(&query).unwrap(),
+                    ArcadeOptions::default()
+                );
+            }
+        }
     }
 
     #[test]
