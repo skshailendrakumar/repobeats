@@ -21,7 +21,7 @@ pub struct RankInput {
 
 /// The rank of a user: a level (`S`, `A+`, ... `C`) and the percentile it
 /// comes from (100 is the bottom, 0 the top).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
 pub struct Rank {
     pub level: &'static str,
     pub percentile: f64,

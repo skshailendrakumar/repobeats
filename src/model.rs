@@ -329,7 +329,7 @@ pub fn parse_languages_page(data: &Value) -> Option<LanguagesPage> {
 }
 
 /// Headline facts about a repository.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize)]
 pub struct RepoOverview {
     pub repository: RepositoryName,
     pub generated_at: DateTime<Utc>,

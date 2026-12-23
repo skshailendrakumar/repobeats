@@ -188,7 +188,7 @@ impl UserStats {
 }
 
 /// The numbers of one stats card, with the rank.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub struct StatsData {
     pub login: String,
     pub name: String,
