@@ -75,7 +75,7 @@ A `Dockerfile.server` is included.
 | `GET /themes?card=NAME` | The themes of a card. |
 | `GET /locales?card=NAME` | The translated languages of a card. |
 | `GET /arcade/games` | The arcade games: `id`, `name`, `description`, `options`. |
-| `GET /options?card=arcade` | The arcade options, their values and defaults. Only the arcade card so far. |
+| `GET /options?card=NAME` | The options of a card: `name`, `type`, `default`, and `values` or `min`/`max`. `invalid` and `out_of_range` say what a wrong value does. |
 | `GET /api/calendar?user=NAME` | The contributions of the last year: `user`, `name`, `from`, `to`, `total`, `days`. |
 
 Add `format=json` to any card address, such as `/stats?username=NAME&format=json`, to get the data the card is drawn from. An error is then `{"error": "..."}` with the same status code. The data can hold more than the card shows, for example every contributor of a repository.
