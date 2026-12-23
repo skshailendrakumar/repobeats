@@ -4,9 +4,12 @@
 //! - `options.rs`: the options read from a query ([`GraphOptions`])
 //! - `render.rs`: the SVG ([`render_graph`])
 //! - `locale.rs`: the words and date formats ([`GraphLocale`], `locale=`)
+//! - `server.rs`: the routes, the query and the API lists (part of
+//!   `repobeats-server`, not of the library)
+//! - `page.html`: the page that builds the card URL, served at `/`
 //!
 //! The data comes from `Collector::contributions` in `src/collector.rs` and
-//! the HTTP side from `src/server.rs` and `web/index.html`.
+//! the server around it is `src/server.rs`.
 
 mod locale;
 mod options;

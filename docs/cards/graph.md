@@ -65,6 +65,101 @@ To serve the graph over HTTP and embed a URL instead, see [Graph server](../grap
 - Parameter names follow github-readme-activity-graph where they exist (`username`, `days`, `custom_title`, `hide_title`, `hide_axis_titles`, `hide_border`, `bg_color`, `color`, `line`, `point`, `area_color`, `area`, `radius`, `height`).
 - Graph themes: the themes of [github-readme-activity-graph](https://github.com/Ashutosh00710/github-readme-activity-graph) (`github` is the default, then `github-light`, `github-compact`, `github-dark`, `github-dark-dimmed`, `gruvbox`, `gotham`, `rogue`, `xcode`, `radical`, `coral`, `react`, `react-dark`, `lucent`, `chartreuse-dark`, `minimal`, `material-palenight`, `green`, `noctis-minimus`, `one-dark`, `monokai`, `elegant`, `aqua`, `synthwave-84`, `merko`, `vue`, `tokyo-day`, `high-contrast`, `cobalt`, `material`, `nightowl`, `modern-lilac`, `arctic` and `espresso`). To add one, add an entry to `GRAPH_THEMES` in `src/card/graph/theme.rs`. See [Themes and colors](../themes-and-colors.md).
 
+## API
+
+Every address the server has for the graph. Replace `http://localhost:5100` with the address of your server, see [Graph server](../graph-server.md).
+
+| Address | Returns | Key |
+| --- | --- | --- |
+| `GET /graph?username=NAME` | The card as SVG. Takes the parameters above. | No |
+| `GET /graph?username=NAME&format=json` | The days the card would draw. | Yes |
+| `GET /options?card=graph` | Every option of the graph. | Yes |
+| `GET /options?card=graph&option=OPTION` | One option. | Yes |
+| `GET /api/calendar?user=NAME` | The contributions of the last year. | Yes |
+| `GET /themes?card=graph` | Every theme with its colors. | No |
+| `GET /locales?card=graph` | Every translated language. | No |
+| `GET /` | The page that builds the card URL. | No |
+
+An address that needs a key takes `Authorization: Bearer YOUR_KEY` (or `X-API-Key: YOUR_KEY`). How to create keys, and the rate limit, are in [API access](../graph-server.md#api-access).
+
+```sh
+curl -H "Authorization: Bearer YOUR_KEY" "http://localhost:5100/options?card=graph&option=theme"
+```
+
+### Options
+
+`/options?card=graph` answers `{"card": "graph", "options": [...]}`. With `option=`, it answers only that option. `OPTION` is any name from the list, such as `theme`, `locale`, `days`, `labels` or `area`.
+
+`option=theme`, each theme with its colors (shortened):
+
+```json
+{
+  "card": "graph",
+  "option": "theme",
+  "type": "enum",
+  "default": "default",
+  "values": [
+    {
+      "id": "github",
+      "name": "GitHub",
+      "bg_color": "#293036",
+      "border_color": "#ffffff",
+      "color": "#ffffff",
+      "title_color": "#ffffff",
+      "line": "#9ecbff",
+      "point": "#f97583",
+      "area_color": "#9ecbff"
+    }
+  ]
+}
+```
+
+`option=locale` (shortened):
+
+```json
+{
+  "card": "graph",
+  "option": "locale",
+  "type": "enum",
+  "default": "en",
+  "values": [
+    { "id": "en", "label": "English" },
+    { "id": "hi", "label": "हिन्दी" }
+  ]
+}
+```
+
+A number option such as `option=days`:
+
+```json
+{ "card": "graph", "option": "days", "type": "integer", "default": 31, "min": 1, "max": 365, "out_of_range": "error" }
+```
+
+### Contribution data
+
+`/graph?username=octocat&format=json&days=3` (made-up numbers):
+
+```json
+{
+  "user": "octocat",
+  "name": "Octo",
+  "from": "2026-12-21",
+  "to": "2026-12-23",
+  "total": 3,
+  "days": [
+    { "date": "2026-12-21", "count": 2 },
+    { "date": "2026-12-22", "count": 1 },
+    { "date": "2026-12-23", "count": 0 }
+  ]
+}
+```
+
+`/api/calendar?user=octocat` answers in the same shape, for the last year.
+
+### Errors
+
+An error is `{"error": "..."}`: `400` for a wrong value, `401` without a valid key, `429` when your rate limit funnel is full.
+
 ## API cost
 
 One GraphQL request for the user. It needs a token because GitHub's GraphQL API refuses anonymous requests.

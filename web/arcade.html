@@ -1692,7 +1692,7 @@ const init = async () => {
     try {
         games = await getJson('/arcade/games');
         fillSelect('game', games.map((g) => ({ id: g.id, label: g.name })));
-        const schema = await getJson('/options?card=arcade');
+        const { options: schema } = await getJson('/arcade/options');
         for (const option of schema) {
             if (['view', 'fill', 'pick'].includes(option.name)) fillSelect(option.name, option.values);
         }

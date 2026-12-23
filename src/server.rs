@@ -90,18 +90,18 @@ use repobeats::{
         ARCADE_SPEED_MAX, ARCADE_SPEED_MIN, ARCADE_THEMES, ARCADE_VIEWS, ActivityTheme,
         ArcadeOptions, AvatarSource, CARDS, CHAT_LOCALES, CHAT_THEMES, CONTRIBUTORS_LOCALES,
         CONTRIBUTORS_THEMES, CardKind, CardOptions, CardRenderer, CardSize, ChatData, ChatLayout,
-        ChatOptions, Choice, ColorScheme, ContributorsTheme, GIST_LOCALES, GIST_THEMES,
-        GRAPH_LOCALES, GRAPH_THEMES, GistData, GistOptions, GraphOptions, HERO_THEMES, HeroData,
-        HeroOptions, LANGUAGE_LOCALES, LANGUAGE_THEMES, LanguagesOptions, LanguagesSubject,
-        OVERVIEW_LOCALES, OVERVIEW_THEMES, OverviewTheme, PIN_LOCALES, PIN_THEMES, PeriodDays,
-        PinData, PinOptions, STATS_LOCALES, STATS_THEMES, STREAK_LOCALES, STREAK_THEMES,
-        StatsOptions, StreakOptions, SvgCardRenderer, TROPHY_LOCALES, TROPHY_THEMES, TrophyData,
-        TrophyOptions, UserStats, activity_theme_ids, card_ids, compute_streak,
-        contributors_theme_ids, graph_dates, overview_theme_ids, parse_activity_locale,
-        parse_activity_theme, parse_contributors_locale, parse_contributors_theme, parse_gist_id,
-        parse_overview_locale, parse_overview_theme, render_arcade, render_chat,
-        render_contributors, render_gist, render_graph, render_graph_error, render_hero,
-        render_languages, render_overview, render_pin, render_stats, render_streak, render_trophy,
+        ChatOptions, Choice, ColorScheme, ContributorsTheme, GIST_LOCALES, GIST_THEMES, GistData,
+        GistOptions, HERO_THEMES, HeroData, HeroOptions, LANGUAGE_LOCALES, LANGUAGE_THEMES,
+        LanguagesOptions, LanguagesSubject, OVERVIEW_LOCALES, OVERVIEW_THEMES, OverviewTheme,
+        PIN_LOCALES, PIN_THEMES, PeriodDays, PinData, PinOptions, STATS_LOCALES, STATS_THEMES,
+        STREAK_LOCALES, STREAK_THEMES, StatsOptions, StreakOptions, SvgCardRenderer,
+        TROPHY_LOCALES, TROPHY_THEMES, TrophyData, TrophyOptions, UserStats, activity_theme_ids,
+        card_ids, compute_streak, contributors_theme_ids, overview_theme_ids,
+        parse_activity_locale, parse_activity_theme, parse_contributors_locale,
+        parse_contributors_theme, parse_gist_id, parse_overview_locale, parse_overview_theme,
+        render_arcade, render_chat, render_contributors, render_gist, render_graph_error,
+        render_hero, render_languages, render_overview, render_pin, render_stats, render_streak,
+        render_trophy,
     },
     collector::Collector,
     domain::{RepositoryName, parse_username},
@@ -112,7 +112,11 @@ use repobeats::{
 };
 use serde::Serialize;
 
+mod api_access;
+#[path = "card/graph/server.rs"]
+mod graph_server;
 mod options_schema;
+use api_access::ApiAccess;
 use options_schema::options_of;
 
 /// The top bar and the footer that every page shares (`web/partials/`).
@@ -172,7 +176,6 @@ macro_rules! pages {
 }
 
 pages! {
-    PAGE = "index.html",
     LANGUAGES_PAGE = "languages.html",
     STREAK_PAGE = "streak.html",
     STATS_PAGE = "stats.html",
@@ -288,14 +291,6 @@ impl App {
     }
 }
 
-/// The query string, split into the username, the card options shared with
-/// the other cards, and the graph options.
-struct GraphRequest {
-    username: String,
-    card: CardOptions,
-    graph: GraphOptions,
-}
-
 /// Size and animation, read the same way for every card. The theme is not
 /// read here: each card reads its own, so no card's themes depend on another's
 /// (the repository cards in `parse_repo_request`, the graph in `GraphOptions`).
@@ -312,33 +307,6 @@ fn card_options<'a>(get: &impl Fn(&str) -> Option<&'a str>) -> Result<CardOption
         card.animate = !parse_bool("disable_animations", disable)?;
     }
     Ok(card)
-}
-
-fn parse_request(query: &str) -> Result<GraphRequest, ParamError> {
-    let pairs = form_urlencoded::parse(query.as_bytes())
-        .map(|(key, value)| (key.to_ascii_lowercase(), value.trim().to_owned()))
-        .filter(|(_, value)| !value.is_empty())
-        .collect::<Vec<_>>();
-    let get = |name: &str| {
-        pairs
-            .iter()
-            .rev()
-            .find(|(key, _)| key == name)
-            .map(|(_, value)| value.as_str())
-    };
-
-    let username = get("username")
-        .or_else(|| get("user"))
-        .ok_or(ParamError::Missing("username"))?;
-    let username = parse_username(username)
-        .map_err(|_| invalid("username", username, "use a GitHub username"))?;
-
-    let card = card_options(&get)?;
-    Ok(GraphRequest {
-        username,
-        card,
-        graph: GraphOptions::from_pairs(pairs.iter().map(|(k, v)| (k.as_str(), v.as_str())))?,
-    })
 }
 
 /// A repository card request: the repository, the options shared by the cards,
@@ -643,41 +611,6 @@ fn github_failure(subject: &str, error: &anyhow::Error) -> Response {
     };
     eprintln!("repobeats-server: {subject}: {error:#}");
     failure(status, &message)
-}
-
-async fn graph(State(app): State<Arc<App>>, RawQuery(query): RawQuery) -> Response {
-    let query = query.unwrap_or_default();
-    let request = match parse_request(&query) {
-        Ok(request) => request,
-        Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
-    };
-    let today = Utc::now().date_naive();
-    // Reject a bad date range before spending a GitHub request on it.
-    if let Err(error) = graph_dates(&request.graph, today) {
-        return failure(StatusCode::BAD_REQUEST, &error.to_string());
-    }
-    let calendar = match app.calendar(&request.username, today).await {
-        Ok(calendar) => calendar,
-        Err(error) => {
-            return github_failure(&request.username, &error);
-        }
-    };
-    if wants_json(&query)
-        && let Ok((from, to)) = graph_dates(&request.graph, today)
-    {
-        let days: Vec<_> = calendar
-            .days
-            .iter()
-            .copied()
-            .filter(|(date, _)| (from..=to).contains(date))
-            .collect();
-        let body = calendar_json(&calendar.login, calendar.name.as_deref(), &days);
-        return json(StatusCode::OK, DATA_CACHE, &body);
-    }
-    match render_graph(&calendar, today, request.card, &request.graph) {
-        Ok(body) => svg(StatusCode::OK, "public, max-age=1800", body),
-        Err(error) => failure(StatusCode::BAD_REQUEST, &error.to_string()),
-    }
 }
 
 /// True when the query names what to draw. `/languages` and `/overview` draw
@@ -1403,10 +1336,6 @@ async fn languages_card(app: &App, query: &str) -> Response {
     svg(StatusCode::OK, "public, max-age=1800", body)
 }
 
-async fn page() -> Html<&'static str> {
-    Html(PAGE.as_str())
-}
-
 fn language_list(languages: &LanguageBreakdown, value: &str) -> Vec<serde_json::Value> {
     languages
         .iter()
@@ -1430,7 +1359,7 @@ fn card_locales(kind: CardKind) -> Option<serde_json::Value> {
         };
     }
     match kind {
-        CardKind::Graph => list!(GRAPH_LOCALES),
+        CardKind::Graph => Some(graph_server::locales()),
         CardKind::Languages => list!(LANGUAGE_LOCALES),
         CardKind::Activity => list!(ACTIVITY_LOCALES),
         CardKind::Overview => list!(OVERVIEW_LOCALES),
@@ -1496,16 +1425,55 @@ async fn arcade_games() -> Response {
     json(StatusCode::OK, LIST_CACHE, &game_list())
 }
 
-/// `GET /options?card=name`: the options of a card, see [`options_schema`].
+/// `GET /options?card=NAME`: the options of a card, or with `option=theme`,
+/// `option=locale` and so on, only that one. The answer names the card (and the
+/// option) it is about. A theme comes with its colors.
 async fn options(RawQuery(query): RawQuery) -> Response {
-    let card = card_param(&query.unwrap_or_default()).unwrap_or_default();
-    match CARDS.iter().find(|info| info.id == card) {
-        Some(info) => json(StatusCode::OK, LIST_CACHE, &options_of(info.kind)),
-        None => {
-            let error = invalid("card", &card, &format!("use {}", card_ids()));
-            json_error(StatusCode::BAD_REQUEST, &error.to_string())
-        }
+    let query = query.unwrap_or_default();
+    let card = card_param(&query).unwrap_or_default();
+    let Some(info) = CARDS.iter().find(|info| info.id == card) else {
+        let error = invalid("card", &card, &format!("use {}", card_ids()));
+        return json_error(StatusCode::BAD_REQUEST, &error.to_string());
+    };
+    let list = options_of(info.kind);
+    let wanted = form_urlencoded::parse(query.as_bytes())
+        .filter(|(key, value)| key.eq_ignore_ascii_case("option") && !value.trim().is_empty())
+        .last()
+        .map(|(_, value)| value.trim().to_ascii_lowercase());
+    let Some(wanted) = wanted else {
+        let body = serde_json::json!({ "card": info.id, "options": list });
+        return json(StatusCode::OK, LIST_CACHE, &body);
+    };
+    let Some(mut entry) = list
+        .iter()
+        .find(|option| option["name"] == wanted.as_str())
+        .and_then(|option| option.as_object().cloned())
+    else {
+        let names: Vec<_> = list
+            .iter()
+            .filter_map(|option| option["name"].as_str())
+            .collect();
+        let error = invalid(
+            "option",
+            &wanted,
+            &format!("use one of {}", names.join(", ")),
+        );
+        return json_error(StatusCode::BAD_REQUEST, &error.to_string());
+    };
+    entry.remove("name");
+    entry.insert("card".into(), info.id.into());
+    entry.insert("option".into(), wanted.as_str().into());
+    if wanted == "theme" {
+        entry.insert("values".into(), themes_of(info.kind).into());
     }
+    json(StatusCode::OK, LIST_CACHE, &entry)
+}
+
+/// `GET /arcade/options`: the options the arcade page fills its dropdowns from.
+/// Open like `/arcade/games`, because a page cannot hold an API key.
+async fn arcade_options() -> Response {
+    let body = serde_json::json!({ "card": "arcade", "options": options_of(CardKind::Arcade) });
+    json(StatusCode::OK, LIST_CACHE, &body)
 }
 
 /// `GET /api/calendar?user=name`: the contributions of the last year.
@@ -1705,18 +1673,7 @@ async fn chat_sample(RawQuery(query): RawQuery) -> Response {
 /// Each entry: `id`, the swatch colors, and a `name` where the card has one.
 fn themes_of(kind: CardKind) -> Vec<serde_json::Value> {
     match kind {
-        CardKind::Graph => GRAPH_THEMES
-            .iter()
-            .map(|theme| {
-                let mut entry = serde_json::Map::new();
-                entry.insert("id".into(), theme.id.into());
-                entry.insert("name".into(), theme.name.into());
-                for (name, color) in theme.colors() {
-                    entry.insert(name.into(), color.into());
-                }
-                serde_json::Value::Object(entry)
-            })
-            .collect(),
+        CardKind::Graph => graph_server::themes(),
         CardKind::Languages => LANGUAGE_THEMES
             .iter()
             .map(|theme| {
@@ -1935,9 +1892,8 @@ async fn main() -> Result<()> {
             .collect(),
     });
     let router = Router::new()
-        .route("/", get(page))
+        .merge(graph_server::routes())
         .route("/locales", get(locales))
-        .route("/graph", get(graph))
         .route("/languages", get(languages))
         .route("/overview", get(overview))
         .route("/activity", get(activity))
@@ -1950,6 +1906,7 @@ async fn main() -> Result<()> {
         .route("/hero", get(hero))
         .route("/arcade", get(arcade))
         .route("/arcade/games", get(arcade_games))
+        .route("/arcade/options", get(arcade_options))
         .route("/cards", get(cards))
         .route("/options", get(options))
         .route("/api/calendar", get(api_calendar))
@@ -1999,15 +1956,15 @@ async fn main() -> Result<()> {
             "/hero.html",
             get(|RawQuery(query): RawQuery| async move { moved("/hero", query) }),
         )
-        .route(
-            "/index.html",
-            get(|RawQuery(query): RawQuery| async move { moved("/", query) }),
-        )
         .route("/themes", get(themes))
         .route("/logo.svg", get(logo))
         .route("/main-logo.svg", get(main_logo))
         .route("/healthz", get(health))
         .layer(middleware::from_fn(errors_as_json))
+        .layer(middleware::from_fn_with_state(
+            Arc::new(ApiAccess::from_env()?),
+            api_access::guard,
+        ))
         .with_state(app);
 
     let port = env::var("PORT")
@@ -2026,11 +1983,12 @@ async fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use repobeats::card::GRAPH_THEMES;
 
     #[test]
     fn every_page_gets_the_shared_top_bar_and_footer() {
         let pages: [(&str, &LazyLock<String>); 12] = [
-            ("/", &PAGE),
+            ("/", &graph_server::PAGE),
             ("/languages", &LANGUAGES_PAGE),
             ("/streak", &STREAK_PAGE),
             ("/stats", &STATS_PAGE),
