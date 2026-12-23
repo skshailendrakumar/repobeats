@@ -4,7 +4,7 @@
 use serde_json::Value;
 
 /// A GitHub profile, as far as the hero card needs it.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, serde::Serialize)]
 pub struct HeroData {
     pub login: String,
     /// The profile name ("Neev"), when the person set one.
@@ -14,6 +14,7 @@ pub struct HeroData {
     /// The city, as typed on the profile.
     pub location: Option<String>,
     /// The encoded profile photo (PNG, JPEG, GIF or WebP), when it was fetched.
+    #[serde(skip)]
     pub avatar: Option<Vec<u8>>,
 }
 
