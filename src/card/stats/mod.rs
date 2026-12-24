@@ -8,8 +8,12 @@
 //! - `icons.rs`: the icons in front of the stats
 //! - `render.rs`: the SVG ([`render_stats`])
 //!
-//! The data is fetched by `Collector::user_stats` in `src/collector.rs` and the
-//! HTTP side is in `src/server.rs`.
+//! - `server.rs`: the routes, the query and the API lists (part of
+//!   `repobeats-server`, not of the library)
+//! - `page.html`: the page that builds the card URL, served at `/stats`
+//!
+//! The data comes from `Collector::user_stats` in `src/collector.rs`; the
+//! server around it is `src/server.rs`.
 
 mod data;
 mod icons;

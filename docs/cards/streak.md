@@ -56,3 +56,25 @@ The server also accepts `disable_animations=true`, the name github-readme-streak
 ## Language
 
 `locale=` translates the card. Add it to the card URL on the server, or to `streak_options` in the Action. The default is `en`. The server lists the 64 translated codes at `/locales?card=streak`. Codes work as on [Locales](locales.md). Other language codes are drawn in English. Translated cards write dates the way the language does. A custom `date_format` still works, with translated month and day names.
+
+## API
+
+Every address the server has for this card. Replace `http://localhost:5100` with the address of your server, see [Graph server](../graph-server.md).
+
+| Address | Returns | Key |
+| --- | --- | --- |
+| `GET /streak?username=NAME` | The card as SVG. | No |
+| `GET /streak?username=NAME&format=json` | The numbers the card is drawn from. | Yes |
+| `GET /options?card=streak` | Every option of the card. | Yes |
+| `GET /options?card=streak&option=OPTION` | One option, such as `theme` or `locale`. | Yes |
+| `GET /themes?card=streak` | Every theme with its colors. | No |
+| `GET /locales?card=streak` | Every translated language. | No |
+| `GET /streak` | The page that builds the card URL. | No |
+
+An address that needs a key takes `Authorization: Bearer YOUR_KEY` (or `X-API-Key: YOUR_KEY`), see [API keys](../api-keys.md).
+
+```sh
+curl -H "Authorization: Bearer YOUR_KEY" "http://localhost:5100/options?card=streak&option=theme"
+```
+
+An error is `{"error": "..."}`: `400` for a wrong value, `401` without a valid key, `429` when your rate limit funnel is full.

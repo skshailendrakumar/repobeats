@@ -91,13 +91,12 @@ use repobeats::{
         CHAT_LOCALES, CHAT_THEMES, CardKind, CardOptions, CardSize, ChatData, ChatLayout,
         ChatOptions, Choice, ColorScheme, ContributorsTheme, GIST_LOCALES, GIST_THEMES, GistData,
         GistOptions, HERO_THEMES, HeroData, HeroOptions, OverviewTheme, PIN_LOCALES, PIN_THEMES,
-        PeriodDays, PinData, PinOptions, STATS_LOCALES, STATS_THEMES, STREAK_LOCALES,
-        STREAK_THEMES, StatsOptions, StreakOptions, TROPHY_LOCALES, TROPHY_THEMES, TrophyData,
-        TrophyOptions, UserStats, activity_theme_ids, card_ids, compute_streak,
-        contributors_theme_ids, overview_theme_ids, parse_activity_locale, parse_activity_theme,
-        parse_contributors_locale, parse_contributors_theme, parse_gist_id, parse_overview_locale,
-        parse_overview_theme, render_arcade, render_chat, render_gist, render_graph_error,
-        render_hero, render_pin, render_stats, render_streak, render_trophy,
+        PeriodDays, PinData, PinOptions, TROPHY_LOCALES, TROPHY_THEMES, TrophyData, TrophyOptions,
+        UserStats, activity_theme_ids, card_ids, contributors_theme_ids, overview_theme_ids,
+        parse_activity_locale, parse_activity_theme, parse_contributors_locale,
+        parse_contributors_theme, parse_gist_id, parse_overview_locale, parse_overview_theme,
+        render_arcade, render_chat, render_gist, render_graph_error, render_hero, render_pin,
+        render_trophy,
     },
     collector::Collector,
     domain::{RepositoryName, parse_username},
@@ -120,6 +119,10 @@ mod languages_server;
 mod options_schema;
 #[path = "card/overview/server.rs"]
 mod overview_server;
+#[path = "card/stats/server.rs"]
+mod stats_server;
+#[path = "card/streak/server.rs"]
+mod streak_server;
 use api_access::ApiAccess;
 use options_schema::options_of;
 
@@ -180,8 +183,6 @@ macro_rules! pages {
 }
 
 pages! {
-    STREAK_PAGE = "streak.html",
-    STATS_PAGE = "stats.html",
     PIN_PAGE = "pin.html",
     GIST_PAGE = "gist.html",
     TROPHY_PAGE = "trophy.html",
@@ -564,163 +565,6 @@ fn names_a_target(query: &str, names: &[&str]) -> bool {
     form_urlencoded::parse(query.as_bytes()).any(|(key, value)| {
         !value.trim().is_empty() && names.iter().any(|name| key.eq_ignore_ascii_case(name))
     })
-}
-
-/// `/streak`: the streak card of `username`, or the page that builds its URL.
-async fn streak(State(app): State<Arc<App>>, RawQuery(query): RawQuery) -> Response {
-    let query = query.unwrap_or_default();
-    if !names_a_target(&query, &["user", "username"]) {
-        return Html(STREAK_PAGE.as_str()).into_response();
-    }
-    streak_card(&app, &query).await
-}
-
-async fn streak_card(app: &App, query: &str) -> Response {
-    let pairs = form_urlencoded::parse(query.as_bytes())
-        .map(|(key, value)| (key.to_ascii_lowercase(), value.trim().to_owned()))
-        .collect::<Vec<_>>();
-    let get = |name: &str| {
-        pairs
-            .iter()
-            .rev()
-            .find(|(key, value)| key == name && !value.is_empty())
-            .map(|(_, value)| value.as_str())
-    };
-    let Some(username) = get("username").or_else(|| get("user")) else {
-        return failure(
-            StatusCode::BAD_REQUEST,
-            &ParamError::Missing("username").to_string(),
-        );
-    };
-    let login = match parse_username(username) {
-        Ok(login) => login,
-        Err(_) => {
-            return failure(
-                StatusCode::BAD_REQUEST,
-                &invalid("username", username, "use a GitHub username").to_string(),
-            );
-        }
-    };
-    let card = match card_options(&get) {
-        Ok(card) => card,
-        Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
-    };
-    let options =
-        match StreakOptions::from_pairs(pairs.iter().map(|(k, v)| (k.as_str(), v.as_str()))) {
-            Ok(options) => options,
-            Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
-        };
-    if let Some(refusal) = refuse_owner(app, &login) {
-        return refusal;
-    }
-    let today = Utc::now().date_naive();
-    let key = login.to_ascii_lowercase();
-    // The days are cached whole, so every theme, mode and color of a user is
-    // answered from one fetch.
-    let days = match app.streaks.get(&key, app.ttl) {
-        Some(days) => days,
-        None => match app.collector.streak_contributions(&login, today).await {
-            Ok(days) => {
-                let days = Arc::new(days);
-                app.streaks.put(key, Arc::clone(&days), app.ttl);
-                days
-            }
-            Err(error) => return github_failure(&login, &error),
-        },
-    };
-    match compute_streak(&days, today, &options) {
-        Some(stats) if wants_json(query) => json(StatusCode::OK, DATA_CACHE, &stats),
-        Some(stats) => svg(
-            StatusCode::OK,
-            "public, max-age=1800",
-            render_streak(&login, &stats, today, card, &options),
-        ),
-        None => failure(
-            StatusCode::NOT_FOUND,
-            &format!("404: no contributions found for `{login}`"),
-        ),
-    }
-}
-
-/// `/stats`: the stats card of `username`, or the page that builds its URL.
-async fn stats(State(app): State<Arc<App>>, RawQuery(query): RawQuery) -> Response {
-    let query = query.unwrap_or_default();
-    if !names_a_target(&query, &["user", "username"]) {
-        return Html(STATS_PAGE.as_str()).into_response();
-    }
-    stats_card(&app, &query).await
-}
-
-async fn stats_card(app: &App, query: &str) -> Response {
-    let pairs = form_urlencoded::parse(query.as_bytes())
-        .map(|(key, value)| (key.to_ascii_lowercase(), value.trim().to_owned()))
-        .collect::<Vec<_>>();
-    let get = |name: &str| {
-        pairs
-            .iter()
-            .rev()
-            .find(|(key, value)| key == name && !value.is_empty())
-            .map(|(_, value)| value.as_str())
-    };
-    let Some(username) = get("username").or_else(|| get("user")) else {
-        return failure(
-            StatusCode::BAD_REQUEST,
-            &ParamError::Missing("username").to_string(),
-        );
-    };
-    let login = match parse_username(username) {
-        Ok(login) => login,
-        Err(_) => {
-            return failure(
-                StatusCode::BAD_REQUEST,
-                &invalid("username", username, "use a GitHub username").to_string(),
-            );
-        }
-    };
-    let card = match card_options(&get) {
-        Ok(card) => card,
-        Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
-    };
-    let options =
-        match StatsOptions::from_pairs(pairs.iter().map(|(k, v)| (k.as_str(), v.as_str()))) {
-            Ok(options) => options,
-            Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
-        };
-    if let Some(refusal) = refuse_owner(app, &login) {
-        return refusal;
-    }
-    // The fetch is cached whole, so every theme, `hide`, `show` and
-    // `exclude_repo` of a user is answered from one fetch. Only the year of
-    // the commits and the all-commits count change what is fetched.
-    let key = format!(
-        "{}|{}|{}",
-        login.to_ascii_lowercase(),
-        options.commits_year.unwrap_or(0),
-        options.include_all_commits
-    );
-    let user = match app.stats.get(&key, app.ttl) {
-        Some(user) => user,
-        None => match app
-            .collector
-            .user_stats(&login, options.commits_year, options.include_all_commits)
-            .await
-        {
-            Ok(user) => {
-                let user = Arc::new(user);
-                app.stats.put(key, Arc::clone(&user), app.ttl);
-                user
-            }
-            Err(error) => return github_failure(&login, &error),
-        },
-    };
-    let data = user.summarize(&options.exclude_repo, options.include_all_commits);
-    if wants_json(query) {
-        return json(StatusCode::OK, DATA_CACHE, &data);
-    }
-    match render_stats(&data, card, &options) {
-        Ok(body) => svg(StatusCode::OK, "public, max-age=1800", body),
-        Err(error) => failure(StatusCode::BAD_REQUEST, &error.to_string()),
-    }
 }
 
 /// `/pin`: the pin card of a repository, or the page that builds its URL.
@@ -1144,8 +988,8 @@ fn card_locales(kind: CardKind) -> Option<serde_json::Value> {
         CardKind::Activity => Some(activity_server::locales()),
         CardKind::Overview => Some(overview_server::locales()),
         CardKind::Contributors => Some(contributors_server::locales()),
-        CardKind::Streak => list!(STREAK_LOCALES),
-        CardKind::Stats => list!(STATS_LOCALES),
+        CardKind::Streak => Some(streak_server::locales()),
+        CardKind::Stats => Some(stats_server::locales()),
         CardKind::Trophy => list!(TROPHY_LOCALES),
         CardKind::Pin => list!(PIN_LOCALES),
         CardKind::Gist => list!(GIST_LOCALES),
@@ -1455,30 +1299,8 @@ fn themes_of(kind: CardKind) -> Vec<serde_json::Value> {
     match kind {
         CardKind::Graph => graph_server::themes(),
         CardKind::Languages => languages_server::themes(),
-        CardKind::Streak => STREAK_THEMES
-            .iter()
-            .map(|theme| {
-                let mut entry = serde_json::Map::new();
-                entry.insert("id".into(), theme.id.into());
-                entry.insert("name".into(), theme.name.into());
-                for (name, color) in theme.colors() {
-                    entry.insert(name.into(), color.into());
-                }
-                serde_json::Value::Object(entry)
-            })
-            .collect(),
-        CardKind::Stats => STATS_THEMES
-            .iter()
-            .map(|theme| {
-                let mut entry = serde_json::Map::new();
-                entry.insert("id".into(), theme.id.into());
-                entry.insert("name".into(), theme.name.into());
-                for (name, color) in theme.colors() {
-                    entry.insert(name.into(), color.into());
-                }
-                serde_json::Value::Object(entry)
-            })
-            .collect(),
+        CardKind::Streak => streak_server::themes(),
+        CardKind::Stats => stats_server::themes(),
         CardKind::Pin => PIN_THEMES
             .iter()
             .map(|theme| {
@@ -1633,9 +1455,9 @@ async fn main() -> Result<()> {
         .merge(overview_server::routes())
         .merge(activity_server::routes())
         .merge(contributors_server::routes())
+        .merge(streak_server::routes())
+        .merge(stats_server::routes())
         .route("/locales", get(locales))
-        .route("/streak", get(streak))
-        .route("/stats", get(stats))
         .route("/pin", get(pin))
         .route("/gist", get(gist))
         .route("/trophy", get(trophy))
@@ -1652,14 +1474,6 @@ async fn main() -> Result<()> {
         )
         .route("/chat", get(chat))
         .route("/chat/sample.svg", get(chat_sample))
-        .route(
-            "/streak.html",
-            get(|RawQuery(query): RawQuery| async move { moved("/streak", query) }),
-        )
-        .route(
-            "/stats.html",
-            get(|RawQuery(query): RawQuery| async move { moved("/stats", query) }),
-        )
         .route(
             "/pin.html",
             get(|RawQuery(query): RawQuery| async move { moved("/pin", query) }),
@@ -1705,6 +1519,7 @@ mod tests {
     use super::*;
     use repobeats::card::{
         ACTIVITY_THEMES, CONTRIBUTORS_THEMES, GRAPH_THEMES, LANGUAGE_THEMES, OVERVIEW_THEMES,
+        STATS_THEMES, STREAK_THEMES,
     };
 
     #[test]
@@ -1712,8 +1527,8 @@ mod tests {
         let pages: [(&str, &LazyLock<String>); 12] = [
             ("/", &graph_server::PAGE),
             ("/languages", &languages_server::PAGE),
-            ("/streak", &STREAK_PAGE),
-            ("/stats", &STATS_PAGE),
+            ("/streak", &streak_server::PAGE),
+            ("/stats", &stats_server::PAGE),
             ("/pin", &PIN_PAGE),
             ("/gist", &GIST_PAGE),
             ("/trophy", &TROPHY_PAGE),

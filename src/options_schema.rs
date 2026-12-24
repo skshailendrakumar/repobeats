@@ -87,7 +87,7 @@ pub(crate) fn one_of(name: &str, values: Vec<Value>, default: impl Into<Value>) 
 }
 
 /// A comma separated list.
-fn many(name: &str, values: Vec<Value>) -> Value {
+pub(crate) fn many(name: &str, values: Vec<Value>) -> Value {
     json!({ "name": name, "type": "list", "default": null, "values": values })
 }
 
@@ -143,127 +143,6 @@ pub(crate) fn repo_card(kind: CardKind, theme: &str) -> Vec<Value> {
         "tertiary_color",
     ] {
         options.push(color(name, false, ERROR));
-    }
-    options
-}
-
-fn streak() -> Vec<Value> {
-    let d = StreakOptions::default();
-    let mut options = vec![target("username", true)];
-    options.extend(look(CardKind::Streak, d.theme.id));
-    options.extend([
-        one_of("mode", ids(&["daily", "weekly"]), "daily"),
-        integer("starting_year", Value::Null, 1970, 2100, ERROR),
-        many(
-            "exclude_days",
-            ids(&["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]),
-        ),
-        flag("hide_total_contributions", false),
-        flag("hide_current_streak", false),
-        flag("hide_longest_streak", false),
-        flag("short_numbers", false),
-        // never narrower than 100 for each column shown
-        integer("card_width", 495, 100, 2_000, CLAMPED),
-        integer("card_height", 195, 170, 1_000, CLAMPED),
-        number(
-            "border_radius",
-            "number",
-            json!(d.border_radius),
-            Some(0.0),
-            Some(50.0),
-            ERROR,
-        ),
-        flag("hide_border", false),
-        text("date_format"),
-        color("background", true, ERROR),
-    ]);
-    for name in [
-        "border",
-        "stroke",
-        "ring",
-        "fire",
-        "currStreakNum",
-        "sideNums",
-        "currStreakLabel",
-        "sideLabels",
-        "dates",
-        "excludeDaysLabel",
-    ] {
-        options.push(color(name, false, ERROR));
-    }
-    options
-}
-
-fn stats() -> Vec<Value> {
-    let d = StatsOptions::default();
-    let mut options = vec![target("username", true)];
-    options.extend(look(CardKind::Stats, d.theme.id));
-    let all = [
-        "stars",
-        "commits",
-        "prs",
-        "prs_merged",
-        "prs_merged_percentage",
-        "reviews",
-        "issues",
-        "discussions_started",
-        "discussions_answered",
-        "contribs",
-    ];
-    let optional = [
-        "prs_merged",
-        "prs_merged_percentage",
-        "reviews",
-        "discussions_started",
-        "discussions_answered",
-    ];
-    options.extend([
-        many("hide", ids(&all)),
-        many("show", ids(&optional)),
-        flag("show_icons", d.show_icons),
-        flag("hide_title", d.hide_title),
-        flag("hide_border", d.hide_border),
-        flag("hide_rank", d.hide_rank),
-        flag("include_all_commits", d.include_all_commits),
-        integer("commits_year", Value::Null, 2005, 2100, ERROR),
-        text("exclude_repo"),
-        integer("line_height", d.line_height, 1, 200, ERROR),
-        // also never narrower than what the card holds
-        number(
-            "card_width",
-            "integer",
-            Value::Null,
-            None,
-            Some(2_000.0),
-            CLAMPED,
-        ),
-        flag("text_bold", d.text_bold),
-        number(
-            "border_radius",
-            "number",
-            json!(d.border_radius),
-            Some(0.0),
-            Some(50.0),
-            ERROR,
-        ),
-        text("custom_title"),
-        one_of("number_format", ids(&["short", "long"]), "short"),
-        integer("number_precision", Value::Null, 0, 2, CLAMPED),
-        one_of(
-            "rank_icon",
-            ids(&["default", "github", "percentile"]),
-            "default",
-        ),
-    ]);
-    for name in [
-        "title_color",
-        "ring_color",
-        "icon_color",
-        "text_color",
-        "bg_color",
-        "border_color",
-    ] {
-        options.push(color(name, name == "bg_color", ERROR));
     }
     options
 }
@@ -453,8 +332,8 @@ pub fn options_of(kind: CardKind) -> Vec<Value> {
         CardKind::Overview => overview_server::options(),
         CardKind::Activity => activity_server::options(),
         CardKind::Contributors => contributors_server::options(),
-        CardKind::Streak => streak(),
-        CardKind::Stats => stats(),
+        CardKind::Streak => streak_server::options(),
+        CardKind::Stats => stats_server::options(),
         CardKind::Pin => pin(),
         CardKind::Gist => gist(),
         CardKind::Trophy => trophy(),
@@ -471,6 +350,7 @@ mod tests {
     use super::*;
     use crate::graph_server::parse_request;
     use crate::languages_server::parse_languages_request;
+    use repobeats::card::{StatsOptions, StreakOptions};
 
     /// Runs `query` through the parsers the route of `kind` uses.
     fn parse(kind: CardKind, query: &str) -> Result<(), ParamError> {

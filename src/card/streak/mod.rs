@@ -5,8 +5,12 @@
 //! - `stats.rs`: the streak numbers from daily contribution counts ([`StreakStats`])
 //! - `render.rs`: the SVG ([`render_streak`])
 //!
-//! The data comes from `Collector::streak_contributions` in `src/collector.rs`
-//! and the HTTP side from `src/server.rs` and `web/streak.html`.
+//! - `server.rs`: the routes, the query and the API lists (part of
+//!   `repobeats-server`, not of the library)
+//! - `page.html`: the page that builds the card URL, served at `/streak`
+//!
+//! The data comes from `Collector::streak_contributions` in `src/collector.rs`; the
+//! server around it is `src/server.rs`.
 
 mod locale;
 mod options;
