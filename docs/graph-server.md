@@ -88,7 +88,8 @@ Add `format=json` to any card address, such as `/stats?username=NAME&format=json
 
 | Setting | Default | |
 | --- | --- | --- |
-| `REPOBEATS_API_KEYS` | | The allow list: `name:key,name:key`. A key has at least 24 characters. Empty closes the API. |
+| `REPOBEATS_API_KEYS` | | The allow list: `name:key,name:key`. Empty closes the API. |
+| `REPOBEATS_API_KEY_MIN` | `24` | The fewest characters a key may have. |
 | `REPOBEATS_API_RATE_LIMIT` | `60` | How fast calls come out of a user's funnel, per minute. |
 | `REPOBEATS_API_QUEUE` | `20` | How many calls of a user the funnel holds. |
 
@@ -97,6 +98,8 @@ Make a key with `openssl rand -hex 24`, or in PowerShell `$b = [byte[]]::new(24)
 ```sh
 curl -H "Authorization: Bearer YOUR_KEY" "http://localhost:5100/options?card=graph&option=theme"
 ```
+
+Adding users, making keys in different languages and calling from Postman are explained in [API keys](api-keys.md).
 
 The header `X-API-Key: YOUR_KEY` works too. A call without a valid key gets `401`.
 
