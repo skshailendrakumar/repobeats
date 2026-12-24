@@ -89,3 +89,31 @@ A workflow with every option of this card, one step each, is in [examples/langua
 - The language colors are the GitHub language colors. They stay fixed and are not changed by `colors`.
 - `period` has no effect on this card.
 - The card is drawn in the fonts `Segoe UI`, `Ubuntu` and `Sans-Serif`, whichever the viewer has, like github-readme-stats.
+
+## API
+
+Every address the server has for this card. Replace `http://localhost:5100` with the address of your server, see [Graph server](../graph-server.md).
+
+| Address | Returns | Key |
+| --- | --- | --- |
+| `GET /languages?user=NAME` or `?repo=owner/name` | The card as SVG. Takes the options above. | No |
+| `GET /languages?user=NAME&format=json` or `?repo=owner/name&format=json` | The data the card is drawn from. | Yes |
+| `GET /options?card=languages` | Every option of the card. | Yes |
+| `GET /options?card=languages&option=OPTION` | One option, such as `theme`, `locale` or `layout`. | Yes |
+| `GET /themes?card=languages` | Every theme with its colors. | No |
+| `GET /locales?card=languages` | Every translated language. | No |
+| `GET /languages` | The page that builds the card URL. | No |
+
+An address that needs a key takes `Authorization: Bearer YOUR_KEY` (or `X-API-Key: YOUR_KEY`), see [API access](../graph-server.md#api-access).
+
+```sh
+curl -H "Authorization: Bearer YOUR_KEY" "http://localhost:5100/options?card=languages&option=theme"
+```
+
+`option=layout`:
+
+```json
+{"card":"languages","default":"normal","option":"layout","type":"enum","values":[{"id":"normal","label":"normal"},{"id":"compact","label":"compact"},{"id":"donut","label":"donut"},{"id":"donut-vertical","label":"donut-vertical"},{"id":"pie","label":"pie"}]}
+```
+
+An error is `{"error": "..."}`: `400` for a wrong value, `401` without a valid key, `429` when your rate limit funnel is full.

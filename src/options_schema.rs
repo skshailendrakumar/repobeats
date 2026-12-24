@@ -26,7 +26,7 @@ pub(crate) fn target(name: &str, required: bool) -> Value {
     json!({ "name": name, "type": "string", "default": null, "required": required })
 }
 
-fn number(
+pub(crate) fn number(
     name: &str,
     kind: &str,
     default: Value,
@@ -119,7 +119,7 @@ pub(crate) fn size() -> Value {
 }
 
 /// `colors`: 4 or 5 hex codes that replace the theme.
-fn color_scheme() -> Value {
+pub(crate) fn color_scheme() -> Value {
     text("colors")
 }
 
@@ -143,71 +143,6 @@ fn repo_card(kind: CardKind, theme: &str) -> Vec<Value> {
         "tertiary_color",
     ] {
         options.push(color(name, false, ERROR));
-    }
-    options
-}
-
-fn languages() -> Vec<Value> {
-    let d = LanguagesOptions::default();
-    // One of `repo` and `user` has to be given.
-    let mut options = vec![target("repo", false), target("user", false)];
-    options.extend(look(CardKind::Languages, d.theme.id));
-    options.extend([
-        one_of(
-            "layout",
-            ids(&["normal", "compact", "donut", "donut-vertical", "pie"]),
-            d.layout.id(),
-        ),
-        integer("langs_count", Value::Null, 1, 20, ERROR),
-        text("hide"),
-        flag("hide_progress", d.hide_progress),
-        one_of(
-            "stats_format",
-            ids(&["percentages", "bytes"]),
-            "percentages",
-        ),
-        integer("card_width", d.width, 280, 1_000, ERROR),
-        flag("hide_title", d.hide_title),
-        flag("hide_border", d.hide_border),
-        number(
-            "border_radius",
-            "number",
-            json!(d.border_radius),
-            Some(0.0),
-            Some(50.0),
-            ERROR,
-        ),
-        color("title_color", false, ERROR),
-        color("text_color", false, ERROR),
-        color("bg_color", true, ERROR),
-        color("border_color", false, ERROR),
-        color_scheme(),
-        text("exclude_repo"),
-        number(
-            "size_weight",
-            "number",
-            json!(d.size_weight),
-            Some(0.0),
-            Some(10.0),
-            ERROR,
-        ),
-        number(
-            "count_weight",
-            "number",
-            json!(d.count_weight),
-            Some(0.0),
-            Some(10.0),
-            ERROR,
-        ),
-        text("custom_title"),
-    ]);
-    // one of the two weights has to stay above 0
-    for option in &mut options {
-        if option["name"] == "size_weight" {
-            option["not_both_zero"] = json!("count_weight");
-        } else if option["name"] == "count_weight" {
-            option["not_both_zero"] = json!("size_weight");
-        }
     }
     options
 }
@@ -514,7 +449,7 @@ fn choices<T: Copy + PartialEq>(name: &str, all: &[Choice<T>], default: T) -> Va
 pub fn options_of(kind: CardKind) -> Vec<Value> {
     let mut options = match kind {
         CardKind::Graph => graph_server::options(),
-        CardKind::Languages => languages(),
+        CardKind::Languages => languages_server::options(),
         CardKind::Overview => repo_card(kind, RepoThemes::default().overview.id),
         CardKind::Activity => repo_card(kind, RepoThemes::default().activity.id),
         CardKind::Contributors => repo_card(kind, RepoThemes::default().contributors.id),
@@ -535,6 +470,7 @@ pub fn options_of(kind: CardKind) -> Vec<Value> {
 mod tests {
     use super::*;
     use crate::graph_server::parse_request;
+    use crate::languages_server::parse_languages_request;
 
     /// Runs `query` through the parsers the route of `kind` uses.
     fn parse(kind: CardKind, query: &str) -> Result<(), ParamError> {
