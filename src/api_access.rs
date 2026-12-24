@@ -3,7 +3,8 @@
 //! The API is `/options`, `/cards`, `/api/calendar` and `format=json` on any
 //! card. A call needs the key of a user on the allow list, `REPOBEATS_API_KEYS`
 //! (`name:key,name:key`), sent as `Authorization: Bearer KEY` or `X-API-Key:
-//! KEY`. With an empty list the API is closed.
+//! KEY`. With an empty list the API is closed. A key has at least
+//! `REPOBEATS_API_KEY_MIN` characters (24 unless set).
 //!
 //! The rate limit is a funnel for each user. Its mouth is wide: up to
 //! `REPOBEATS_API_QUEUE` calls (20 unless set) can be inside at once. Its neck
@@ -18,8 +19,9 @@ use tokio::sync::{Mutex as Neck, MutexGuard};
 use tokio::time::{Instant as Clock, sleep_until};
 
 const PROTECTED: [&str; 3] = ["/options", "/cards", "/api/calendar"];
-/// Short keys could be guessed.
-const MIN_KEY: usize = 24;
+/// Short keys can be guessed, so this is the least a key may have unless
+/// `REPOBEATS_API_KEY_MIN` says otherwise.
+const DEFAULT_MIN_KEY: u32 = 24;
 const DEFAULT_PER_MINUTE: u32 = 60;
 const DEFAULT_QUEUE: u32 = 20;
 
@@ -95,6 +97,7 @@ impl ApiAccess {
             &list,
             number("REPOBEATS_API_RATE_LIMIT", DEFAULT_PER_MINUTE)?,
             number("REPOBEATS_API_QUEUE", DEFAULT_QUEUE)?,
+            number("REPOBEATS_API_KEY_MIN", DEFAULT_MIN_KEY)?,
         )?;
         if access.users.is_empty() {
             eprintln!("repobeats-server: the API is closed. To open it, set REPOBEATS_API_KEYS");
@@ -104,7 +107,7 @@ impl ApiAccess {
 
     /// Reads `name:key,name:key`. A mistake stops the server, so that nobody is
     /// left out or let in by a typo.
-    fn new(list: &str, per_minute: u32, capacity: u32) -> Result<Self> {
+    fn new(list: &str, per_minute: u32, capacity: u32, min_key: u32) -> Result<Self> {
         if per_minute == 0 || capacity == 0 {
             anyhow::bail!("REPOBEATS_API_RATE_LIMIT and REPOBEATS_API_QUEUE must be at least 1");
         }
@@ -119,9 +122,9 @@ impl ApiAccess {
                 anyhow::bail!("REPOBEATS_API_KEYS: entry {number} is not name:key");
             };
             let (name, key) = (name.trim(), key.trim());
-            if name.is_empty() || key.len() < MIN_KEY {
+            if name.is_empty() || key.is_empty() || key.len() < min_key as usize {
                 anyhow::bail!(
-                    "REPOBEATS_API_KEYS: entry {number} needs a name and a key of at least {MIN_KEY} characters"
+                    "REPOBEATS_API_KEYS: entry {number} needs a name and a key of at least {min_key} characters (REPOBEATS_API_KEY_MIN)"
                 );
             }
             if users
@@ -236,12 +239,12 @@ mod tests {
 
     #[test]
     fn only_listed_keys_are_users() {
-        let access = ApiAccess::new(&format!("me:{MINE}, friend:{THEIRS}"), 60, 20).unwrap();
+        let access = ApiAccess::new(&format!("me:{MINE}, friend:{THEIRS}"), 60, 20, 24).unwrap();
         assert_eq!(name_of(&access, MINE), Some("me"));
         assert_eq!(name_of(&access, THEIRS), Some("friend"));
         assert_eq!(name_of(&access, "owner-key-000000000000000001"), None);
         assert_eq!(name_of(&access, ""), None);
-        assert_eq!(name_of(&ApiAccess::new("", 60, 20).unwrap(), ""), None);
+        assert_eq!(name_of(&ApiAccess::new("", 60, 20, 24).unwrap(), ""), None);
     }
 
     #[test]
@@ -253,10 +256,19 @@ mod tests {
             format!("me:{MINE},me:{THEIRS}"),
             format!("me:{MINE},friend:{MINE}"),
         ] {
-            assert!(ApiAccess::new(&list, 60, 20).is_err(), "{list}");
+            assert!(ApiAccess::new(&list, 60, 20, 24).is_err(), "{list}");
         }
-        assert!(ApiAccess::new("", 0, 20).is_err());
-        assert!(ApiAccess::new("", 60, 0).is_err());
+        assert!(ApiAccess::new("", 0, 20, 24).is_err());
+        assert!(ApiAccess::new("", 60, 0, 24).is_err());
+    }
+
+    #[test]
+    fn the_shortest_key_can_be_chosen() {
+        assert!(ApiAccess::new("me:abc", 60, 20, 24).is_err());
+        assert!(ApiAccess::new("me:abc", 60, 20, 3).is_ok());
+        assert!(ApiAccess::new("me:abc", 60, 20, 4).is_err());
+        // an empty key is never let in
+        assert!(ApiAccess::new("me:", 60, 20, 0).is_err());
     }
 
     #[test]
