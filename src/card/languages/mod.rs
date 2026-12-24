@@ -4,10 +4,12 @@
 //! - `options.rs`: the options read from a query ([`LanguagesOptions`])
 //! - `render.rs`: the SVG ([`render_languages`])
 //! - `locale.rs`: the words of the card ([`LanguagesLocale`], `locale=`)
+//! - `server.rs`: the routes, the query and the API lists (part of
+//!   `repobeats-server`, not of the library)
+//! - `page.html`: the page that builds the card URL, served at `/languages`
 //!
 //! The data comes from `Collector::languages` and `Collector::user_languages`
-//! in `src/collector.rs` and the HTTP side from `src/server.rs` and
-//! `web/languages.html`.
+//! in `src/collector.rs`; the server around it is `src/server.rs`.
 
 mod locale;
 mod options;

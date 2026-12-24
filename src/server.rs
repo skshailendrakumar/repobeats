@@ -91,17 +91,15 @@ use repobeats::{
         ArcadeOptions, AvatarSource, CARDS, CHAT_LOCALES, CHAT_THEMES, CONTRIBUTORS_LOCALES,
         CONTRIBUTORS_THEMES, CardKind, CardOptions, CardRenderer, CardSize, ChatData, ChatLayout,
         ChatOptions, Choice, ColorScheme, ContributorsTheme, GIST_LOCALES, GIST_THEMES, GistData,
-        GistOptions, HERO_THEMES, HeroData, HeroOptions, LANGUAGE_LOCALES, LANGUAGE_THEMES,
-        LanguagesOptions, LanguagesSubject, OVERVIEW_LOCALES, OVERVIEW_THEMES, OverviewTheme,
-        PIN_LOCALES, PIN_THEMES, PeriodDays, PinData, PinOptions, STATS_LOCALES, STATS_THEMES,
-        STREAK_LOCALES, STREAK_THEMES, StatsOptions, StreakOptions, SvgCardRenderer,
+        GistOptions, HERO_THEMES, HeroData, HeroOptions, OVERVIEW_LOCALES, OVERVIEW_THEMES,
+        OverviewTheme, PIN_LOCALES, PIN_THEMES, PeriodDays, PinData, PinOptions, STATS_LOCALES,
+        STATS_THEMES, STREAK_LOCALES, STREAK_THEMES, StatsOptions, StreakOptions, SvgCardRenderer,
         TROPHY_LOCALES, TROPHY_THEMES, TrophyData, TrophyOptions, UserStats, activity_theme_ids,
         card_ids, compute_streak, contributors_theme_ids, overview_theme_ids,
         parse_activity_locale, parse_activity_theme, parse_contributors_locale,
         parse_contributors_theme, parse_gist_id, parse_overview_locale, parse_overview_theme,
         render_arcade, render_chat, render_contributors, render_gist, render_graph_error,
-        render_hero, render_languages, render_overview, render_pin, render_stats, render_streak,
-        render_trophy,
+        render_hero, render_overview, render_pin, render_stats, render_streak, render_trophy,
     },
     collector::Collector,
     domain::{RepositoryName, parse_username},
@@ -115,6 +113,8 @@ use serde::Serialize;
 mod api_access;
 #[path = "card/graph/server.rs"]
 mod graph_server;
+#[path = "card/languages/server.rs"]
+mod languages_server;
 mod options_schema;
 use api_access::ApiAccess;
 use options_schema::options_of;
@@ -176,7 +176,6 @@ macro_rules! pages {
 }
 
 pages! {
-    LANGUAGES_PAGE = "languages.html",
     STREAK_PAGE = "streak.html",
     STATS_PAGE = "stats.html",
     PIN_PAGE = "pin.html",
@@ -440,63 +439,6 @@ fn parse_colors(colors: &str) -> Result<ColorScheme, ParamError> {
     })
 }
 
-/// What a languages card is about.
-enum LanguagesTarget {
-    Repository(RepositoryName),
-    User(String),
-}
-
-struct LanguagesRequest {
-    target: LanguagesTarget,
-    card: CardOptions,
-    languages: LanguagesOptions,
-}
-
-/// `repo=owner/name` (or `user=owner&repo=name`) for one repository, as for
-/// the other cards. With no `repo`, `user=name` (`username` and `owner` work
-/// too) is every repository that user owns, forks left out.
-fn parse_languages_request(query: &str) -> Result<LanguagesRequest, ParamError> {
-    let languages = LanguagesOptions::from_query(query)?;
-    let pairs = form_urlencoded::parse(query.as_bytes())
-        .map(|(key, value)| (key.to_ascii_lowercase(), value.trim().to_owned()))
-        .filter(|(_, value)| !value.is_empty())
-        .collect::<Vec<_>>();
-    let get = |name: &str| {
-        pairs
-            .iter()
-            .rev()
-            .find(|(key, _)| key == name)
-            .map(|(_, value)| value.as_str())
-    };
-    if get("repo").is_some() {
-        let RepoRequest {
-            repository, card, ..
-        } = parse_repo_request(query, CardKind::Languages)?;
-        return Ok(LanguagesRequest {
-            target: LanguagesTarget::Repository(repository),
-            card,
-            languages,
-        });
-    }
-    let user = get("user")
-        .or_else(|| get("username"))
-        .or_else(|| get("owner"))
-        .ok_or(ParamError::Conflict(
-            "give repo=owner/name for one repository, or user=name for all of a user's repositories",
-        ))?;
-    let login = parse_username(user).map_err(|_| invalid("user", user, "use a GitHub username"))?;
-    let mut card = card_options(&get)?;
-    card.kind = CardKind::Languages;
-    if let Some(colors) = get("colors") {
-        card.colors = Some(parse_colors(colors)?);
-    }
-    Ok(LanguagesRequest {
-        target: LanguagesTarget::User(login),
-        card,
-        languages,
-    })
-}
-
 fn svg(status: StatusCode, cache: &'static str, body: String) -> Response {
     (
         status,
@@ -621,14 +563,6 @@ fn names_a_target(query: &str, names: &[&str]) -> bool {
     form_urlencoded::parse(query.as_bytes()).any(|(key, value)| {
         !value.trim().is_empty() && names.iter().any(|name| key.eq_ignore_ascii_case(name))
     })
-}
-
-async fn languages(State(app): State<Arc<App>>, RawQuery(query): RawQuery) -> Response {
-    let query = query.unwrap_or_default();
-    if !names_a_target(&query, &["repo", "user", "username", "owner"]) {
-        return Html(LANGUAGES_PAGE.as_str()).into_response();
-    }
-    languages_card(&app, &query).await
 }
 
 async fn overview(State(app): State<Arc<App>>, RawQuery(query): RawQuery) -> Response {
@@ -1256,93 +1190,6 @@ fn refuse_owner(app: &App, owner: &str) -> Option<Response> {
         })
 }
 
-/// The languages card of one repository, or of all of a user's repositories.
-async fn languages_card(app: &App, query: &str) -> Response {
-    let request = match parse_languages_request(query) {
-        Ok(request) => request,
-        Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
-    };
-    let LanguagesRequest {
-        target,
-        card,
-        languages,
-    } = request;
-    let ttl = app.ttl;
-    let body = match target {
-        LanguagesTarget::Repository(repository) => {
-            if let Some(refusal) = refuse_owner(app, repository.owner()) {
-                return refusal;
-            }
-            let key = repository.to_string().to_ascii_lowercase();
-            let data = match app.languages.get(&key, ttl) {
-                Some(data) => data,
-                None => match app.collector.languages(&repository).await {
-                    Ok(data) => {
-                        let data = Arc::new(data);
-                        app.languages.put(key, Arc::clone(&data), ttl);
-                        data
-                    }
-                    Err(error) => return github_failure(&repository.to_string(), &error),
-                },
-            };
-            if wants_json(query) {
-                let body = serde_json::json!({
-                    "repository": repository.to_string(),
-                    "languages": language_list(&data, "bytes"),
-                });
-                return json(StatusCode::OK, DATA_CACHE, &body);
-            }
-            render_languages(&repository, &data, card, &languages)
-        }
-        LanguagesTarget::User(login) => {
-            if let Some(refusal) = refuse_owner(app, &login) {
-                return refusal;
-            }
-            // The data is cached whole, so every `exclude_repo`, weighting,
-            // theme and layout of a profile is answered from one fetch.
-            let key = login.to_ascii_lowercase();
-            let data = match app.user_languages.get(&key, ttl) {
-                Some(data) => data,
-                None => match app.collector.user_languages(&login).await {
-                    Ok(data) => {
-                        let data = Arc::new(data);
-                        app.user_languages.put(key, Arc::clone(&data), ttl);
-                        data
-                    }
-                    Err(error) => return github_failure(&login, &error),
-                },
-            };
-            let breakdown = data.breakdown(
-                &languages.exclude_repo,
-                languages.size_weight,
-                languages.count_weight,
-            );
-            if wants_json(query) {
-                // With weights other than the default these are scores, not bytes.
-                let body = serde_json::json!({
-                    "user": &login,
-                    "repositories": data.repository_count(&languages.exclude_repo),
-                    "languages": language_list(&breakdown, "score"),
-                });
-                return json(StatusCode::OK, DATA_CACHE, &body);
-            }
-            let subject = LanguagesSubject::User {
-                login: &login,
-                repositories: data.repository_count(&languages.exclude_repo),
-            };
-            render_languages(subject, &breakdown, card, &languages)
-        }
-    };
-    svg(StatusCode::OK, "public, max-age=1800", body)
-}
-
-fn language_list(languages: &LanguageBreakdown, value: &str) -> Vec<serde_json::Value> {
-    languages
-        .iter()
-        .map(|(name, size)| serde_json::json!({ "name": name, value: size }))
-        .collect()
-}
-
 /// `card=` of a list endpoint, in lower case.
 fn card_param(query: &str) -> Option<String> {
     form_urlencoded::parse(query.as_bytes())
@@ -1360,7 +1207,7 @@ fn card_locales(kind: CardKind) -> Option<serde_json::Value> {
     }
     match kind {
         CardKind::Graph => Some(graph_server::locales()),
-        CardKind::Languages => list!(LANGUAGE_LOCALES),
+        CardKind::Languages => Some(languages_server::locales()),
         CardKind::Activity => list!(ACTIVITY_LOCALES),
         CardKind::Overview => list!(OVERVIEW_LOCALES),
         CardKind::Contributors => list!(CONTRIBUTORS_LOCALES),
@@ -1674,18 +1521,7 @@ async fn chat_sample(RawQuery(query): RawQuery) -> Response {
 fn themes_of(kind: CardKind) -> Vec<serde_json::Value> {
     match kind {
         CardKind::Graph => graph_server::themes(),
-        CardKind::Languages => LANGUAGE_THEMES
-            .iter()
-            .map(|theme| {
-                let mut entry = serde_json::Map::new();
-                entry.insert("id".into(), theme.id.into());
-                entry.insert("name".into(), theme.name.into());
-                for (name, color) in theme.colors() {
-                    entry.insert(name.into(), color.into());
-                }
-                serde_json::Value::Object(entry)
-            })
-            .collect(),
+        CardKind::Languages => languages_server::themes(),
         CardKind::Streak => STREAK_THEMES
             .iter()
             .map(|theme| {
@@ -1893,8 +1729,8 @@ async fn main() -> Result<()> {
     });
     let router = Router::new()
         .merge(graph_server::routes())
+        .merge(languages_server::routes())
         .route("/locales", get(locales))
-        .route("/languages", get(languages))
         .route("/overview", get(overview))
         .route("/activity", get(activity))
         .route("/contributors", get(contributors))
@@ -1916,10 +1752,6 @@ async fn main() -> Result<()> {
         )
         .route("/chat", get(chat))
         .route("/chat/sample.svg", get(chat_sample))
-        .route(
-            "/languages.html",
-            get(|RawQuery(query): RawQuery| async move { moved_page("/languages", query) }),
-        )
         .route(
             "/overview.html",
             get(|RawQuery(query): RawQuery| async move { moved_page("/overview", query) }),
@@ -1983,13 +1815,13 @@ async fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use repobeats::card::GRAPH_THEMES;
+    use repobeats::card::{GRAPH_THEMES, LANGUAGE_THEMES};
 
     #[test]
     fn every_page_gets_the_shared_top_bar_and_footer() {
         let pages: [(&str, &LazyLock<String>); 12] = [
             ("/", &graph_server::PAGE),
-            ("/languages", &LANGUAGES_PAGE),
+            ("/languages", &languages_server::PAGE),
             ("/streak", &STREAK_PAGE),
             ("/stats", &STATS_PAGE),
             ("/pin", &PIN_PAGE),
@@ -2087,29 +1919,6 @@ mod tests {
         // A user alone is a languages card, but not an overview card.
         assert!(names_a_target("user=octocat", &languages));
         assert!(!names_a_target("user=octocat", &repo));
-    }
-
-    #[test]
-    fn the_languages_request_is_a_repository_or_a_user() {
-        let target = |query: &str| parse_languages_request(query).map(|r| r.target);
-        assert!(matches!(
-            target("repo=octocat/hello&theme=nord"),
-            Ok(LanguagesTarget::Repository(_))
-        ));
-        assert!(matches!(
-            target("user=octocat&layout=donut&exclude_repo=a,b"),
-            Ok(LanguagesTarget::User(login)) if login == "octocat"
-        ));
-        // A repository wins when both are given, and `user=` is its owner.
-        assert!(matches!(
-            target("user=octocat&repo=hello"),
-            Ok(LanguagesTarget::Repository(_))
-        ));
-        assert!(target("layout=donut").is_err());
-        assert!(target("user=-bad-").is_err());
-        assert!(target("user=octocat&theme=nope").is_err());
-        // Graph-only themes are not languages themes.
-        assert!(target("user=octocat&theme=github-dimmed").is_ok());
     }
 
     fn location(redirect: Redirect) -> (StatusCode, String) {
