@@ -86,19 +86,18 @@ use axum::{
 use chrono::{Duration as Days, NaiveDate, Utc};
 use repobeats::{
     card::{
-        ACTIVITY_LOCALES, ACTIVITY_THEMES, ARCADE_FILLS, ARCADE_GAMES, ARCADE_PICKS,
-        ARCADE_SPEED_MAX, ARCADE_SPEED_MIN, ARCADE_THEMES, ARCADE_VIEWS, ActivityTheme,
-        ArcadeOptions, AvatarSource, CARDS, CHAT_LOCALES, CHAT_THEMES, CONTRIBUTORS_LOCALES,
-        CONTRIBUTORS_THEMES, CardKind, CardOptions, CardRenderer, CardSize, ChatData, ChatLayout,
+        ARCADE_FILLS, ARCADE_GAMES, ARCADE_PICKS, ARCADE_SPEED_MAX, ARCADE_SPEED_MIN,
+        ARCADE_THEMES, ARCADE_VIEWS, ActivityTheme, ArcadeOptions, AvatarSource, CARDS,
+        CHAT_LOCALES, CHAT_THEMES, CardKind, CardOptions, CardSize, ChatData, ChatLayout,
         ChatOptions, Choice, ColorScheme, ContributorsTheme, GIST_LOCALES, GIST_THEMES, GistData,
         GistOptions, HERO_THEMES, HeroData, HeroOptions, OverviewTheme, PIN_LOCALES, PIN_THEMES,
         PeriodDays, PinData, PinOptions, STATS_LOCALES, STATS_THEMES, STREAK_LOCALES,
-        STREAK_THEMES, StatsOptions, StreakOptions, SvgCardRenderer, TROPHY_LOCALES, TROPHY_THEMES,
-        TrophyData, TrophyOptions, UserStats, activity_theme_ids, card_ids, compute_streak,
+        STREAK_THEMES, StatsOptions, StreakOptions, TROPHY_LOCALES, TROPHY_THEMES, TrophyData,
+        TrophyOptions, UserStats, activity_theme_ids, card_ids, compute_streak,
         contributors_theme_ids, overview_theme_ids, parse_activity_locale, parse_activity_theme,
         parse_contributors_locale, parse_contributors_theme, parse_gist_id, parse_overview_locale,
-        parse_overview_theme, render_arcade, render_chat, render_contributors, render_gist,
-        render_graph_error, render_hero, render_pin, render_stats, render_streak, render_trophy,
+        parse_overview_theme, render_arcade, render_chat, render_gist, render_graph_error,
+        render_hero, render_pin, render_stats, render_streak, render_trophy,
     },
     collector::Collector,
     domain::{RepositoryName, parse_username},
@@ -109,7 +108,11 @@ use repobeats::{
 };
 use serde::Serialize;
 
+#[path = "card/activity/server.rs"]
+mod activity_server;
 mod api_access;
+#[path = "card/contributors/server.rs"]
+mod contributors_server;
 #[path = "card/graph/server.rs"]
 mod graph_server;
 #[path = "card/languages/server.rs"]
@@ -185,8 +188,6 @@ pages! {
     HERO_PAGE = "hero.html",
     ARCADE_PAGE = "arcade.html",
     CHAT_PAGE = "chat.html",
-    ACTIVITY_PAGE = "activity.html",
-    CONTRIBUTORS_PAGE = "contributors.html",
 }
 const LOGO: &str = include_str!("../assets/logo.svg");
 const MAINLOGO: &str = include_str!("../assets/main-logo.svg");
@@ -563,24 +564,6 @@ fn names_a_target(query: &str, names: &[&str]) -> bool {
     form_urlencoded::parse(query.as_bytes()).any(|(key, value)| {
         !value.trim().is_empty() && names.iter().any(|name| key.eq_ignore_ascii_case(name))
     })
-}
-
-/// `/activity`: the activity card of `repo`, or the page that builds its URL.
-async fn activity(State(app): State<Arc<App>>, RawQuery(query): RawQuery) -> Response {
-    let query = query.unwrap_or_default();
-    if !names_a_target(&query, &["repo"]) {
-        return Html(ACTIVITY_PAGE.as_str()).into_response();
-    }
-    repository_card(&app, &query, CardKind::Activity).await
-}
-
-/// `/contributors`: the contributors card of `repo`, or the page that builds its URL.
-async fn contributors(State(app): State<Arc<App>>, RawQuery(query): RawQuery) -> Response {
-    let query = query.unwrap_or_default();
-    if !names_a_target(&query, &["repo"]) {
-        return Html(CONTRIBUTORS_PAGE.as_str()).into_response();
-    }
-    repository_card(&app, &query, CardKind::Contributors).await
 }
 
 /// `/streak`: the streak card of `username`, or the page that builds its URL.
@@ -1107,45 +1090,24 @@ fn moved_page(path: &str, query: Option<String>) -> Redirect {
     moved(path, query)
 }
 
-/// `/activity` and `/contributors`: a repository card as SVG. A repository's
+/// The data the activity and contributors cards are drawn from. A repository's
 /// data is fetched once per cache period, whatever the theme or colors asked for.
-async fn repository_card(app: &App, query: &str, kind: CardKind) -> Response {
-    let request = match parse_repo_request(query, kind) {
-        Ok(request) => request,
-        Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
-    };
-    let RepoRequest {
-        repository,
-        card,
-        themes,
-    } = request;
-    if let Some(refusal) = refuse_owner(app, repository.owner()) {
-        return refusal;
-    }
+async fn repository_snapshot(
+    app: &App,
+    repository: &RepositoryName,
+) -> std::result::Result<Arc<ActivitySnapshot>, Response> {
     let key = repository.to_string().to_ascii_lowercase();
     let ttl = app.ttl;
-    let snapshot = match app.snapshots.get(&key, ttl) {
-        Some(data) => data,
-        None => match app.collector.collect(&repository).await {
-            Ok(data) => {
-                let data = Arc::new(data);
-                app.snapshots.put(key, Arc::clone(&data), ttl);
-                data
-            }
-            Err(error) => return github_failure(&repository.to_string(), &error),
-        },
-    };
-    if wants_json(query) {
-        return json(StatusCode::OK, DATA_CACHE, &*snapshot);
+    if let Some(data) = app.snapshots.get(&key, ttl) {
+        return Ok(data);
     }
-    let body = if kind == CardKind::Activity {
-        SvgCardRenderer.render(&snapshot, card, themes.activity)
-    } else {
-        render_contributors(&snapshot, card, themes.contributors)
-    };
-    match body {
-        Ok(body) => svg(StatusCode::OK, "public, max-age=1800", body),
-        Err(error) => failure(StatusCode::BAD_REQUEST, &error.to_string()),
+    match app.collector.collect(repository).await {
+        Ok(data) => {
+            let data = Arc::new(data);
+            app.snapshots.put(key, Arc::clone(&data), ttl);
+            Ok(data)
+        }
+        Err(error) => Err(github_failure(&repository.to_string(), &error)),
     }
 }
 
@@ -1179,9 +1141,9 @@ fn card_locales(kind: CardKind) -> Option<serde_json::Value> {
     match kind {
         CardKind::Graph => Some(graph_server::locales()),
         CardKind::Languages => Some(languages_server::locales()),
-        CardKind::Activity => list!(ACTIVITY_LOCALES),
+        CardKind::Activity => Some(activity_server::locales()),
         CardKind::Overview => Some(overview_server::locales()),
-        CardKind::Contributors => list!(CONTRIBUTORS_LOCALES),
+        CardKind::Contributors => Some(contributors_server::locales()),
         CardKind::Streak => list!(STREAK_LOCALES),
         CardKind::Stats => list!(STATS_LOCALES),
         CardKind::Trophy => list!(TROPHY_LOCALES),
@@ -1591,30 +1553,8 @@ fn themes_of(kind: CardKind) -> Vec<serde_json::Value> {
             })
             .collect(),
         CardKind::Overview => overview_server::themes(),
-        CardKind::Activity => ACTIVITY_THEMES
-            .iter()
-            .map(|theme| {
-                let mut entry = serde_json::Map::new();
-                entry.insert("id".into(), theme.id.into());
-                entry.insert("name".into(), theme.name.into());
-                for (name, color) in theme.colors() {
-                    entry.insert(name.into(), color.into());
-                }
-                serde_json::Value::Object(entry)
-            })
-            .collect(),
-        CardKind::Contributors => CONTRIBUTORS_THEMES
-            .iter()
-            .map(|theme| {
-                let mut entry = serde_json::Map::new();
-                entry.insert("id".into(), theme.id.into());
-                entry.insert("name".into(), theme.name.into());
-                for (name, color) in theme.colors() {
-                    entry.insert(name.into(), color.into());
-                }
-                serde_json::Value::Object(entry)
-            })
-            .collect(),
+        CardKind::Activity => activity_server::themes(),
+        CardKind::Contributors => contributors_server::themes(),
     }
 }
 
@@ -1691,9 +1631,9 @@ async fn main() -> Result<()> {
         .merge(graph_server::routes())
         .merge(languages_server::routes())
         .merge(overview_server::routes())
+        .merge(activity_server::routes())
+        .merge(contributors_server::routes())
         .route("/locales", get(locales))
-        .route("/activity", get(activity))
-        .route("/contributors", get(contributors))
         .route("/streak", get(streak))
         .route("/stats", get(stats))
         .route("/pin", get(pin))
@@ -1712,14 +1652,6 @@ async fn main() -> Result<()> {
         )
         .route("/chat", get(chat))
         .route("/chat/sample.svg", get(chat_sample))
-        .route(
-            "/activity.html",
-            get(|RawQuery(query): RawQuery| async move { moved_page("/activity", query) }),
-        )
-        .route(
-            "/contributors.html",
-            get(|RawQuery(query): RawQuery| async move { moved_page("/contributors", query) }),
-        )
         .route(
             "/streak.html",
             get(|RawQuery(query): RawQuery| async move { moved("/streak", query) }),
@@ -1771,7 +1703,9 @@ async fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use repobeats::card::{GRAPH_THEMES, LANGUAGE_THEMES, OVERVIEW_THEMES};
+    use repobeats::card::{
+        ACTIVITY_THEMES, CONTRIBUTORS_THEMES, GRAPH_THEMES, LANGUAGE_THEMES, OVERVIEW_THEMES,
+    };
 
     #[test]
     fn every_page_gets_the_shared_top_bar_and_footer() {
@@ -1786,8 +1720,8 @@ mod tests {
             ("/hero", &HERO_PAGE),
             ("/arcade", &ARCADE_PAGE),
             ("/overview", &overview_server::PAGE),
-            ("/activity", &ACTIVITY_PAGE),
-            ("/contributors", &CONTRIBUTORS_PAGE),
+            ("/activity", &activity_server::PAGE),
+            ("/contributors", &contributors_server::PAGE),
         ];
         for (route, page) in pages {
             let html = page.as_str();

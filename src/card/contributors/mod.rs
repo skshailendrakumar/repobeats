@@ -3,11 +3,14 @@
 //! - `theme.rs`: the card's own themes ([`CONTRIBUTORS_THEMES`])
 //! - `options.rs`: how `theme` is read ([`parse_theme`])
 //! - `render.rs`: the SVG ([`render_contributors`])
+//! - `server.rs`: the routes, the card and the API lists (part of
+//!   `repobeats-server`, not of the library)
+//! - `page.html`: the page that builds the card URL, served at `/contributors`
 //!
 //! The data comes from the collector in `src/collector.rs`. The card is drawn
-//! by the CLI and the GitHub Action (`src/main.rs`), not by the server. The
-//! panel, fonts and helpers it shares with the other repository cards are in
-//! `../render.rs` and `../render/helpers.rs`.
+//! by the CLI and the GitHub Action (`src/main.rs`) and by the server.
+//! The panel, fonts and helpers it shares with the other repository cards
+//! are in `../render.rs`.
 
 mod locale;
 mod options;
