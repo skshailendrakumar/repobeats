@@ -71,3 +71,25 @@ A wrong value is an error with a message (`invalid hide value nope: use stars, c
 - Stars come from the first 1,000 repositories the user owns, most starred first. Forks the user owns count with their own stars.
 - Private contributions and reviews show only when the token belongs to that user and the profile shows them.
 - The server keeps one fetch per user, year and `include_all_commits` for `REPOBEATS_CACHE_SECONDS`, and draws every theme and `hide` / `show` / `exclude_repo` choice from it.
+
+## API
+
+Every address the server has for this card. Replace `http://localhost:5100` with the address of your server, see [Graph server](../graph-server.md).
+
+| Address | Returns | Key |
+| --- | --- | --- |
+| `GET /stats?username=NAME` | The card as SVG. | No |
+| `GET /stats?username=NAME&format=json` | The numbers the card is drawn from. | Yes |
+| `GET /options?card=stats` | Every option of the card. | Yes |
+| `GET /options?card=stats&option=OPTION` | One option, such as `theme` or `locale`. | Yes |
+| `GET /themes?card=stats` | Every theme with its colors. | No |
+| `GET /locales?card=stats` | Every translated language. | No |
+| `GET /stats` | The page that builds the card URL. | No |
+
+An address that needs a key takes `Authorization: Bearer YOUR_KEY` (or `X-API-Key: YOUR_KEY`), see [API keys](../api-keys.md).
+
+```sh
+curl -H "Authorization: Bearer YOUR_KEY" "http://localhost:5100/options?card=stats&option=theme"
+```
+
+An error is `{"error": "..."}`: `400` for a wrong value, `401` without a valid key, `429` when your rate limit funnel is full.
