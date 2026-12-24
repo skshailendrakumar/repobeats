@@ -1095,7 +1095,7 @@ fn moved_page(path: &str, query: Option<String>) -> Redirect {
 async fn repository_snapshot(
     app: &App,
     repository: &RepositoryName,
-) -> std::result::Result<Arc<ActivitySnapshot>, Response> {
+) -> std::result::Result<Arc<ActivitySnapshot>, Box<Response>> {
     let key = repository.to_string().to_ascii_lowercase();
     let ttl = app.ttl;
     if let Some(data) = app.snapshots.get(&key, ttl) {
@@ -1107,7 +1107,7 @@ async fn repository_snapshot(
             app.snapshots.put(key, Arc::clone(&data), ttl);
             Ok(data)
         }
-        Err(error) => Err(github_failure(&repository.to_string(), &error)),
+        Err(error) => Err(Box::new(github_failure(&repository.to_string(), &error))),
     }
 }
 

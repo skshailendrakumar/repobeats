@@ -75,7 +75,7 @@ async fn contributors_card(app: &App, query: &str) -> Response {
     }
     let snapshot = match repository_snapshot(app, &repository).await {
         Ok(snapshot) => snapshot,
-        Err(response) => return response,
+        Err(response) => return *response,
     };
     if wants_json(query) {
         return json(StatusCode::OK, DATA_CACHE, &*snapshot);
