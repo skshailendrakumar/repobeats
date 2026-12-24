@@ -62,3 +62,25 @@ This card is the one used to show every theme: see the gallery in [Themes and co
 ## Language
 
 `locale=` translates the card's labels. Add it to the card URL on the server, or to `style_options` in the Action. The default is `en`. The server lists the 64 translated codes at `/locales?card=activity`. Codes work as on [Locales](locales.md). Other language codes are drawn in English. Numbers, names and repository text stay as they are.
+
+## API
+
+Every address the server has for this card. Replace `http://localhost:5100` with the address of your server, see [Graph server](../graph-server.md).
+
+| Address | Returns | Key |
+| --- | --- | --- |
+| `GET /activity?repo=owner/name` | The card as SVG. | No |
+| `GET /activity?repo=owner/name&format=json` | The data the card is drawn from. | Yes |
+| `GET /options?card=activity` | Every option of the card. | Yes |
+| `GET /options?card=activity&option=OPTION` | One option, such as `theme`, `locale` or `period`. | Yes |
+| `GET /themes?card=activity` | Every theme with its colors. | No |
+| `GET /locales?card=activity` | Every translated language. | No |
+| `GET /activity` | The page that builds the card URL. | No |
+
+An address that needs a key takes `Authorization: Bearer YOUR_KEY` (or `X-API-Key: YOUR_KEY`), see [API keys](../api-keys.md).
+
+```sh
+curl -H "Authorization: Bearer YOUR_KEY" "http://localhost:5100/options?card=activity&option=theme"
+```
+
+An error is `{"error": "..."}`: `400` for a wrong value, `401` without a valid key, `429` when your rate limit funnel is full.
