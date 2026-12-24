@@ -45,3 +45,31 @@ A workflow with every option of this card, one step each, is in [examples/overvi
 `locale=` translates the card's labels. Add it to the card URL on the server, or to `style_options` in the Action. The default is `en`. The server lists the 64 translated codes at `/locales?card=overview`. Codes work as on [Locales](locales.md). Other language codes are drawn in English. Numbers, names and repository text stay as they are.
 
 Translated cards show the date of the last push (`2026-11-03`) instead of "3 days ago".
+
+## API
+
+Every address the server has for this card. Replace `http://localhost:5100` with the address of your server, see [Graph server](../graph-server.md).
+
+| Address | Returns | Key |
+| --- | --- | --- |
+| `GET /overview?repo=owner/name` | The card as SVG. | No |
+| `GET /overview?repo=owner/name&format=json` | The data the card is drawn from. | Yes |
+| `GET /options?card=overview` | Every option of the card. | Yes |
+| `GET /options?card=overview&option=OPTION` | One option, such as `theme` or `locale`. | Yes |
+| `GET /themes?card=overview` | Every theme with its colors. | No |
+| `GET /locales?card=overview` | Every translated language. | No |
+| `GET /overview` | The page that builds the card URL. | No |
+
+An address that needs a key takes `Authorization: Bearer YOUR_KEY` (or `X-API-Key: YOUR_KEY`), see [API keys](../api-keys.md).
+
+```sh
+curl -H "Authorization: Bearer YOUR_KEY" "http://localhost:5100/options?card=overview&option=theme"
+```
+
+`format=json` (made-up numbers):
+
+```json
+{"repository":"octocat/hello","generated_at":"2026-12-24T06:26:32Z","description":"Demo repo","stars":120,"forks":14,"open_issues":3,"watchers":9,"license":"MIT","language":"Rust","pushed_at":"2026-01-02T00:00:00Z","latest_release":"v1.2.3"}
+```
+
+An error is `{"error": "..."}`: `400` for a wrong value, `401` without a valid key, `429` when your rate limit funnel is full.

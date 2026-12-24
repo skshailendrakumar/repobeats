@@ -123,7 +123,7 @@ pub(crate) fn color_scheme() -> Value {
     text("colors")
 }
 
-fn repo_card(kind: CardKind, theme: &str) -> Vec<Value> {
+pub(crate) fn repo_card(kind: CardKind, theme: &str) -> Vec<Value> {
     let mut options = vec![target("repo", true), target("username", false)];
     options.extend(look(kind, theme));
     if kind != CardKind::Overview {
@@ -450,7 +450,7 @@ pub fn options_of(kind: CardKind) -> Vec<Value> {
     let mut options = match kind {
         CardKind::Graph => graph_server::options(),
         CardKind::Languages => languages_server::options(),
-        CardKind::Overview => repo_card(kind, RepoThemes::default().overview.id),
+        CardKind::Overview => overview_server::options(),
         CardKind::Activity => repo_card(kind, RepoThemes::default().activity.id),
         CardKind::Contributors => repo_card(kind, RepoThemes::default().contributors.id),
         CardKind::Streak => streak(),
