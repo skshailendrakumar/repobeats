@@ -91,15 +91,14 @@ use repobeats::{
         ArcadeOptions, AvatarSource, CARDS, CHAT_LOCALES, CHAT_THEMES, CONTRIBUTORS_LOCALES,
         CONTRIBUTORS_THEMES, CardKind, CardOptions, CardRenderer, CardSize, ChatData, ChatLayout,
         ChatOptions, Choice, ColorScheme, ContributorsTheme, GIST_LOCALES, GIST_THEMES, GistData,
-        GistOptions, HERO_THEMES, HeroData, HeroOptions, OVERVIEW_LOCALES, OVERVIEW_THEMES,
-        OverviewTheme, PIN_LOCALES, PIN_THEMES, PeriodDays, PinData, PinOptions, STATS_LOCALES,
-        STATS_THEMES, STREAK_LOCALES, STREAK_THEMES, StatsOptions, StreakOptions, SvgCardRenderer,
-        TROPHY_LOCALES, TROPHY_THEMES, TrophyData, TrophyOptions, UserStats, activity_theme_ids,
-        card_ids, compute_streak, contributors_theme_ids, overview_theme_ids,
-        parse_activity_locale, parse_activity_theme, parse_contributors_locale,
-        parse_contributors_theme, parse_gist_id, parse_overview_locale, parse_overview_theme,
-        render_arcade, render_chat, render_contributors, render_gist, render_graph_error,
-        render_hero, render_overview, render_pin, render_stats, render_streak, render_trophy,
+        GistOptions, HERO_THEMES, HeroData, HeroOptions, OverviewTheme, PIN_LOCALES, PIN_THEMES,
+        PeriodDays, PinData, PinOptions, STATS_LOCALES, STATS_THEMES, STREAK_LOCALES,
+        STREAK_THEMES, StatsOptions, StreakOptions, SvgCardRenderer, TROPHY_LOCALES, TROPHY_THEMES,
+        TrophyData, TrophyOptions, UserStats, activity_theme_ids, card_ids, compute_streak,
+        contributors_theme_ids, overview_theme_ids, parse_activity_locale, parse_activity_theme,
+        parse_contributors_locale, parse_contributors_theme, parse_gist_id, parse_overview_locale,
+        parse_overview_theme, render_arcade, render_chat, render_contributors, render_gist,
+        render_graph_error, render_hero, render_pin, render_stats, render_streak, render_trophy,
     },
     collector::Collector,
     domain::{RepositoryName, parse_username},
@@ -116,6 +115,8 @@ mod graph_server;
 #[path = "card/languages/server.rs"]
 mod languages_server;
 mod options_schema;
+#[path = "card/overview/server.rs"]
+mod overview_server;
 use api_access::ApiAccess;
 use options_schema::options_of;
 
@@ -184,7 +185,6 @@ pages! {
     HERO_PAGE = "hero.html",
     ARCADE_PAGE = "arcade.html",
     CHAT_PAGE = "chat.html",
-    OVERVIEW_PAGE = "overview.html",
     ACTIVITY_PAGE = "activity.html",
     CONTRIBUTORS_PAGE = "contributors.html",
 }
@@ -563,14 +563,6 @@ fn names_a_target(query: &str, names: &[&str]) -> bool {
     form_urlencoded::parse(query.as_bytes()).any(|(key, value)| {
         !value.trim().is_empty() && names.iter().any(|name| key.eq_ignore_ascii_case(name))
     })
-}
-
-async fn overview(State(app): State<Arc<App>>, RawQuery(query): RawQuery) -> Response {
-    let query = query.unwrap_or_default();
-    if !names_a_target(&query, &["repo"]) {
-        return Html(OVERVIEW_PAGE.as_str()).into_response();
-    }
-    repository_card(&app, &query, CardKind::Overview).await
 }
 
 /// `/activity`: the activity card of `repo`, or the page that builds its URL.
@@ -1115,8 +1107,8 @@ fn moved_page(path: &str, query: Option<String>) -> Redirect {
     moved(path, query)
 }
 
-/// `/languages` and `/overview`: a repository card as SVG. A repository's data
-/// is fetched once per cache period, whatever the theme or colors asked for.
+/// `/activity` and `/contributors`: a repository card as SVG. A repository's
+/// data is fetched once per cache period, whatever the theme or colors asked for.
 async fn repository_card(app: &App, query: &str, kind: CardKind) -> Response {
     let request = match parse_repo_request(query, kind) {
         Ok(request) => request,
@@ -1132,50 +1124,29 @@ async fn repository_card(app: &App, query: &str, kind: CardKind) -> Response {
     }
     let key = repository.to_string().to_ascii_lowercase();
     let ttl = app.ttl;
-    if matches!(kind, CardKind::Activity | CardKind::Contributors) {
-        let snapshot = match app.snapshots.get(&key, ttl) {
-            Some(data) => data,
-            None => match app.collector.collect(&repository).await {
-                Ok(data) => {
-                    let data = Arc::new(data);
-                    app.snapshots.put(key, Arc::clone(&data), ttl);
-                    data
-                }
-                Err(error) => return github_failure(&repository.to_string(), &error),
-            },
-        };
-        if wants_json(query) {
-            return json(StatusCode::OK, DATA_CACHE, &*snapshot);
-        }
-        let body = if kind == CardKind::Activity {
-            SvgCardRenderer.render(&snapshot, card, themes.activity)
-        } else {
-            render_contributors(&snapshot, card, themes.contributors)
-        };
-        return match body {
-            Ok(body) => svg(StatusCode::OK, "public, max-age=1800", body),
-            Err(error) => failure(StatusCode::BAD_REQUEST, &error.to_string()),
-        };
-    }
-    let data = match app.overviews.get(&key, ttl) {
+    let snapshot = match app.snapshots.get(&key, ttl) {
         Some(data) => data,
-        None => match app.collector.overview(&repository).await {
+        None => match app.collector.collect(&repository).await {
             Ok(data) => {
                 let data = Arc::new(data);
-                app.overviews.put(key, Arc::clone(&data), ttl);
+                app.snapshots.put(key, Arc::clone(&data), ttl);
                 data
             }
             Err(error) => return github_failure(&repository.to_string(), &error),
         },
     };
     if wants_json(query) {
-        return json(StatusCode::OK, DATA_CACHE, &*data);
+        return json(StatusCode::OK, DATA_CACHE, &*snapshot);
     }
-    svg(
-        StatusCode::OK,
-        "public, max-age=1800",
-        render_overview(&data, card, themes.overview),
-    )
+    let body = if kind == CardKind::Activity {
+        SvgCardRenderer.render(&snapshot, card, themes.activity)
+    } else {
+        render_contributors(&snapshot, card, themes.contributors)
+    };
+    match body {
+        Ok(body) => svg(StatusCode::OK, "public, max-age=1800", body),
+        Err(error) => failure(StatusCode::BAD_REQUEST, &error.to_string()),
+    }
 }
 
 /// The refusal for an owner the server is not set up to draw cards for, when
@@ -1209,7 +1180,7 @@ fn card_locales(kind: CardKind) -> Option<serde_json::Value> {
         CardKind::Graph => Some(graph_server::locales()),
         CardKind::Languages => Some(languages_server::locales()),
         CardKind::Activity => list!(ACTIVITY_LOCALES),
-        CardKind::Overview => list!(OVERVIEW_LOCALES),
+        CardKind::Overview => Some(overview_server::locales()),
         CardKind::Contributors => list!(CONTRIBUTORS_LOCALES),
         CardKind::Streak => list!(STREAK_LOCALES),
         CardKind::Stats => list!(STATS_LOCALES),
@@ -1619,18 +1590,7 @@ fn themes_of(kind: CardKind) -> Vec<serde_json::Value> {
                 serde_json::Value::Object(entry)
             })
             .collect(),
-        CardKind::Overview => OVERVIEW_THEMES
-            .iter()
-            .map(|theme| {
-                let mut entry = serde_json::Map::new();
-                entry.insert("id".into(), theme.id.into());
-                entry.insert("name".into(), theme.name.into());
-                for (name, color) in theme.colors() {
-                    entry.insert(name.into(), color.into());
-                }
-                serde_json::Value::Object(entry)
-            })
-            .collect(),
+        CardKind::Overview => overview_server::themes(),
         CardKind::Activity => ACTIVITY_THEMES
             .iter()
             .map(|theme| {
@@ -1730,8 +1690,8 @@ async fn main() -> Result<()> {
     let router = Router::new()
         .merge(graph_server::routes())
         .merge(languages_server::routes())
+        .merge(overview_server::routes())
         .route("/locales", get(locales))
-        .route("/overview", get(overview))
         .route("/activity", get(activity))
         .route("/contributors", get(contributors))
         .route("/streak", get(streak))
@@ -1752,10 +1712,6 @@ async fn main() -> Result<()> {
         )
         .route("/chat", get(chat))
         .route("/chat/sample.svg", get(chat_sample))
-        .route(
-            "/overview.html",
-            get(|RawQuery(query): RawQuery| async move { moved_page("/overview", query) }),
-        )
         .route(
             "/activity.html",
             get(|RawQuery(query): RawQuery| async move { moved_page("/activity", query) }),
@@ -1815,7 +1771,7 @@ async fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use repobeats::card::{GRAPH_THEMES, LANGUAGE_THEMES};
+    use repobeats::card::{GRAPH_THEMES, LANGUAGE_THEMES, OVERVIEW_THEMES};
 
     #[test]
     fn every_page_gets_the_shared_top_bar_and_footer() {
@@ -1829,7 +1785,7 @@ mod tests {
             ("/trophy", &TROPHY_PAGE),
             ("/hero", &HERO_PAGE),
             ("/arcade", &ARCADE_PAGE),
-            ("/overview", &OVERVIEW_PAGE),
+            ("/overview", &overview_server::PAGE),
             ("/activity", &ACTIVITY_PAGE),
             ("/contributors", &CONTRIBUTORS_PAGE),
         ];
