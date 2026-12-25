@@ -8,8 +8,12 @@
 //! - `icons.rs`: the icons of the card
 //! - `render.rs`: the SVG ([`render_gist`])
 //!
-//! The data is fetched by `Collector::gist` in `src/collector.rs` and the HTTP
-//! side is in `src/server.rs`. The card is the gist card of
+//! - `server.rs`: the routes, the card and the API lists (part of
+//!   `repobeats-server`, not of the library)
+//! - `page.html`: the page that builds the card URL, served at `/gist`
+//!
+//! The data is fetched by `Collector::gist` in `src/collector.rs`; the server around
+//! it is `src/server.rs`. The card is the gist card of
 //! [github-readme-stats](https://github.com/anuraghazra/github-readme-stats)
 //! (`/api/gist`, MIT, see `THIRD_PARTY_NOTICES.md`).
 

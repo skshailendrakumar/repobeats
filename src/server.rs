@@ -89,14 +89,12 @@ use repobeats::{
         ARCADE_FILLS, ARCADE_GAMES, ARCADE_PICKS, ARCADE_SPEED_MAX, ARCADE_SPEED_MIN,
         ARCADE_THEMES, ARCADE_VIEWS, ActivityTheme, ArcadeOptions, AvatarSource, CARDS,
         CHAT_LOCALES, CHAT_THEMES, CardKind, CardOptions, CardSize, ChatData, ChatLayout,
-        ChatOptions, Choice, ColorScheme, ContributorsTheme, GIST_LOCALES, GIST_THEMES, GistData,
-        GistOptions, HERO_THEMES, HeroData, HeroOptions, OverviewTheme, PIN_LOCALES, PIN_THEMES,
-        PeriodDays, PinData, PinOptions, TROPHY_LOCALES, TROPHY_THEMES, TrophyData, TrophyOptions,
-        UserStats, activity_theme_ids, card_ids, contributors_theme_ids, overview_theme_ids,
-        parse_activity_locale, parse_activity_theme, parse_contributors_locale,
-        parse_contributors_theme, parse_gist_id, parse_overview_locale, parse_overview_theme,
-        render_arcade, render_chat, render_gist, render_graph_error, render_hero, render_pin,
-        render_trophy,
+        ChatOptions, Choice, ColorScheme, ContributorsTheme, GistData, HERO_THEMES, HeroData,
+        HeroOptions, OverviewTheme, PeriodDays, PinData, TROPHY_LOCALES, TROPHY_THEMES, TrophyData,
+        TrophyOptions, UserStats, activity_theme_ids, card_ids, contributors_theme_ids,
+        overview_theme_ids, parse_activity_locale, parse_activity_theme, parse_contributors_locale,
+        parse_contributors_theme, parse_overview_locale, parse_overview_theme, render_arcade,
+        render_chat, render_graph_error, render_hero, render_trophy,
     },
     collector::Collector,
     domain::{RepositoryName, parse_username},
@@ -112,6 +110,8 @@ mod activity_server;
 mod api_access;
 #[path = "card/contributors/server.rs"]
 mod contributors_server;
+#[path = "card/gist/server.rs"]
+mod gist_server;
 #[path = "card/graph/server.rs"]
 mod graph_server;
 #[path = "card/languages/server.rs"]
@@ -119,6 +119,8 @@ mod languages_server;
 mod options_schema;
 #[path = "card/overview/server.rs"]
 mod overview_server;
+#[path = "card/pin/server.rs"]
+mod pin_server;
 #[path = "card/stats/server.rs"]
 mod stats_server;
 #[path = "card/streak/server.rs"]
@@ -183,8 +185,6 @@ macro_rules! pages {
 }
 
 pages! {
-    PIN_PAGE = "pin.html",
-    GIST_PAGE = "gist.html",
     TROPHY_PAGE = "trophy.html",
     HERO_PAGE = "hero.html",
     ARCADE_PAGE = "arcade.html",
@@ -567,123 +567,6 @@ fn names_a_target(query: &str, names: &[&str]) -> bool {
     })
 }
 
-/// `/pin`: the pin card of a repository, or the page that builds its URL.
-async fn pin(State(app): State<Arc<App>>, RawQuery(query): RawQuery) -> Response {
-    let query = query.unwrap_or_default();
-    if !names_a_target(&query, &["repo"]) {
-        return Html(PIN_PAGE.as_str()).into_response();
-    }
-    pin_card(&app, &query).await
-}
-
-/// The pin card of `repo=owner/name`, or `username=owner&repo=name`. A
-/// repository's facts are fetched once per cache period, whatever the theme or
-/// colors asked for.
-async fn pin_card(app: &App, query: &str) -> Response {
-    let request = match parse_repo_request(query, CardKind::Pin) {
-        Ok(request) => request,
-        Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
-    };
-    let RepoRequest {
-        repository, card, ..
-    } = request;
-    let options = match PinOptions::from_query(query) {
-        Ok(options) => options,
-        Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
-    };
-    if let Some(refusal) = refuse_owner(app, repository.owner()) {
-        return refusal;
-    }
-    let key = repository.to_string().to_ascii_lowercase();
-    let data = match app.pins.get(&key, app.ttl) {
-        Some(data) => data,
-        None => match app.collector.pin(&repository).await {
-            Ok(data) => {
-                let data = Arc::new(data);
-                app.pins.put(key, Arc::clone(&data), app.ttl);
-                data
-            }
-            Err(error) => return github_failure(&repository.to_string(), &error),
-        },
-    };
-    if wants_json(query) {
-        return json(StatusCode::OK, DATA_CACHE, &*data);
-    }
-    svg(
-        StatusCode::OK,
-        "public, max-age=1800",
-        render_pin(&data, card, &options),
-    )
-}
-
-/// `/gist`: the gist card of `id=GIST_ID`, or the page that builds its URL.
-async fn gist(State(app): State<Arc<App>>, RawQuery(query): RawQuery) -> Response {
-    let query = query.unwrap_or_default();
-    if !names_a_target(&query, &["id"]) {
-        return Html(GIST_PAGE.as_str()).into_response();
-    }
-    gist_card(&app, &query).await
-}
-
-/// The gist card of `id=GIST_ID`. A gist's facts are fetched once per cache
-/// period, whatever the theme or colors asked for. There is no owner to check
-/// against `REPOBEATS_ALLOWED_OWNERS` before the fetch, so on a server that
-/// limits owners the gist's owner is checked once GitHub has answered.
-async fn gist_card(app: &App, query: &str) -> Response {
-    let pairs = form_urlencoded::parse(query.as_bytes())
-        .map(|(key, value)| (key.to_ascii_lowercase(), value.trim().to_owned()))
-        .filter(|(_, value)| !value.is_empty())
-        .collect::<Vec<_>>();
-    let get = |name: &str| {
-        pairs
-            .iter()
-            .rev()
-            .find(|(key, _)| key == name)
-            .map(|(_, value)| value.as_str())
-    };
-    let Some(raw_id) = get("id") else {
-        return failure(
-            StatusCode::BAD_REQUEST,
-            &ParamError::Missing("id").to_string(),
-        );
-    };
-    let Some(id) = parse_gist_id(raw_id) else {
-        let error = invalid("id", raw_id, "use the letters and digits of the gist's URL");
-        return failure(StatusCode::BAD_REQUEST, &error.to_string());
-    };
-    let card = match card_options(&get) {
-        Ok(card) => card,
-        Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
-    };
-    let options = match GistOptions::from_query(query) {
-        Ok(options) => options,
-        Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
-    };
-    let key = id.to_ascii_lowercase();
-    let data = match app.gists.get(&key, app.ttl) {
-        Some(data) => data,
-        None => match app.collector.gist(&id).await {
-            Ok(data) => {
-                let data = Arc::new(data);
-                app.gists.put(key, Arc::clone(&data), app.ttl);
-                data
-            }
-            Err(error) => return github_failure(&id, &error),
-        },
-    };
-    if let Some(refusal) = refuse_owner(app, &data.owner) {
-        return refusal;
-    }
-    if wants_json(query) {
-        return json(StatusCode::OK, DATA_CACHE, &*data);
-    }
-    svg(
-        StatusCode::OK,
-        "public, max-age=1800",
-        render_gist(&data, card, &options),
-    )
-}
-
 /// `/trophy`: the trophy card of `username`, or the page that builds its URL.
 async fn trophy(State(app): State<Arc<App>>, RawQuery(query): RawQuery) -> Response {
     let query = query.unwrap_or_default();
@@ -991,8 +874,8 @@ fn card_locales(kind: CardKind) -> Option<serde_json::Value> {
         CardKind::Streak => Some(streak_server::locales()),
         CardKind::Stats => Some(stats_server::locales()),
         CardKind::Trophy => list!(TROPHY_LOCALES),
-        CardKind::Pin => list!(PIN_LOCALES),
-        CardKind::Gist => list!(GIST_LOCALES),
+        CardKind::Pin => Some(pin_server::locales()),
+        CardKind::Gist => Some(gist_server::locales()),
         CardKind::Chat => list!(CHAT_LOCALES),
         CardKind::Hero | CardKind::Arcade => None,
     }
@@ -1301,30 +1184,8 @@ fn themes_of(kind: CardKind) -> Vec<serde_json::Value> {
         CardKind::Languages => languages_server::themes(),
         CardKind::Streak => streak_server::themes(),
         CardKind::Stats => stats_server::themes(),
-        CardKind::Pin => PIN_THEMES
-            .iter()
-            .map(|theme| {
-                let mut entry = serde_json::Map::new();
-                entry.insert("id".into(), theme.id.into());
-                entry.insert("name".into(), theme.name.into());
-                for (name, color) in theme.colors() {
-                    entry.insert(name.into(), color.into());
-                }
-                serde_json::Value::Object(entry)
-            })
-            .collect(),
-        CardKind::Gist => GIST_THEMES
-            .iter()
-            .map(|theme| {
-                let mut entry = serde_json::Map::new();
-                entry.insert("id".into(), theme.id.into());
-                entry.insert("name".into(), theme.name.into());
-                for (name, color) in theme.colors() {
-                    entry.insert(name.into(), color.into());
-                }
-                serde_json::Value::Object(entry)
-            })
-            .collect(),
+        CardKind::Pin => pin_server::themes(),
+        CardKind::Gist => gist_server::themes(),
         CardKind::Chat => CHAT_THEMES
             .iter()
             .map(|theme| {
@@ -1457,9 +1318,9 @@ async fn main() -> Result<()> {
         .merge(contributors_server::routes())
         .merge(streak_server::routes())
         .merge(stats_server::routes())
+        .merge(pin_server::routes())
+        .merge(gist_server::routes())
         .route("/locales", get(locales))
-        .route("/pin", get(pin))
-        .route("/gist", get(gist))
         .route("/trophy", get(trophy))
         .route("/hero", get(hero))
         .route("/arcade", get(arcade))
@@ -1474,14 +1335,6 @@ async fn main() -> Result<()> {
         )
         .route("/chat", get(chat))
         .route("/chat/sample.svg", get(chat_sample))
-        .route(
-            "/pin.html",
-            get(|RawQuery(query): RawQuery| async move { moved("/pin", query) }),
-        )
-        .route(
-            "/gist.html",
-            get(|RawQuery(query): RawQuery| async move { moved("/gist", query) }),
-        )
         .route(
             "/trophy.html",
             get(|RawQuery(query): RawQuery| async move { moved("/trophy", query) }),
@@ -1518,8 +1371,8 @@ async fn main() -> Result<()> {
 mod tests {
     use super::*;
     use repobeats::card::{
-        ACTIVITY_THEMES, CONTRIBUTORS_THEMES, GRAPH_THEMES, LANGUAGE_THEMES, OVERVIEW_THEMES,
-        STATS_THEMES, STREAK_THEMES,
+        ACTIVITY_THEMES, CONTRIBUTORS_THEMES, GIST_THEMES, GRAPH_THEMES, LANGUAGE_THEMES,
+        OVERVIEW_THEMES, PIN_THEMES, STATS_THEMES, STREAK_THEMES,
     };
 
     #[test]
@@ -1529,8 +1382,8 @@ mod tests {
             ("/languages", &languages_server::PAGE),
             ("/streak", &streak_server::PAGE),
             ("/stats", &stats_server::PAGE),
-            ("/pin", &PIN_PAGE),
-            ("/gist", &GIST_PAGE),
+            ("/pin", &pin_server::PAGE),
+            ("/gist", &gist_server::PAGE),
             ("/trophy", &TROPHY_PAGE),
             ("/hero", &HERO_PAGE),
             ("/arcade", &ARCADE_PAGE),

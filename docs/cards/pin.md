@@ -67,3 +67,25 @@ As in github-readme-stats, a wrong number or color does not stop the card: it is
 ## Language
 
 `locale=` translates the card. Add it to the card URL on the server, or to `pin_options` in the Action. The default is `en`. The server lists the 64 translated codes at `/locales?card=pin`. Codes work as on [Locales](locales.md). Other language codes are drawn in English. It translates the `Template` and `Archived` badges, "No description provided" and the labels read out to screen readers. The repository name, its description and the language name stay as they are. The codes `np`, `se`, `uk-ua` and `pt-pt` of github-readme-stats work, and so do its `az`, `cs`, `sk`, `uz` and `sa` (their badge words only).
+
+## API
+
+Every address the server has for this card. Replace `http://localhost:5100` with the address of your server, see [Graph server](../graph-server.md).
+
+| Address | Returns | Key |
+| --- | --- | --- |
+| `GET /pin?repo=owner/name` | The card as SVG. | No |
+| `GET /pin?repo=owner/name&format=json` | The facts of the repository the card is drawn from. | Yes |
+| `GET /options?card=pin` | Every option of the card. | Yes |
+| `GET /options?card=pin&option=OPTION` | One option, such as `theme` or `locale`. | Yes |
+| `GET /themes?card=pin` | Every theme with its colors. | No |
+| `GET /locales?card=pin` | Every translated language. | No |
+| `GET /pin` | The page that builds the card URL. | No |
+
+An address that needs a key takes `Authorization: Bearer YOUR_KEY` (or `X-API-Key: YOUR_KEY`), see [API keys](../api-keys.md).
+
+```sh
+curl -H "Authorization: Bearer YOUR_KEY" "http://localhost:5100/options?card=pin&option=theme"
+```
+
+An error is `{"error": "..."}`: `400` for a wrong value, `401` without a valid key, `429` when your rate limit funnel is full.
