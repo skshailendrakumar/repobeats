@@ -175,43 +175,6 @@ pub(crate) fn repocard(kind: CardKind, theme: &str, radius: f64) -> Vec<Value> {
     options
 }
 
-fn trophy() -> Vec<Value> {
-    let d = TrophyOptions::default();
-    let mut options = vec![target("username", true)];
-    options.extend(look(CardKind::Trophy, d.theme.id));
-    let mut column = integer("column", 8, 1, 100, ERROR);
-    column["also"] = json!([-1]);
-    options.extend([
-        column,
-        integer("row", d.rows, 1, 100, ERROR),
-        integer("margin-w", d.margin_width, 0, 500, ERROR),
-        integer("margin-h", d.margin_height, 0, 500, ERROR),
-        flag("no-bg", d.no_background),
-        flag("no-frame", d.no_frame),
-        text("title"),
-        text("rank"),
-    ]);
-    options
-}
-
-fn hero() -> Vec<Value> {
-    let d = HeroOptions::default();
-    let mut options = vec![target("username", true)];
-    options.extend(look(CardKind::Hero, d.theme.id));
-    options.extend([
-        color("accent", false, ERROR),
-        text("name"),
-        text("description"),
-        text("location"),
-        one_of("portrait_color", ids(&["theme", "original"]), "theme"),
-        integer("cells", 36, 12, 64, ERROR),
-        flag("hide_portrait", d.hide_portrait),
-        flag("hide_border", d.hide_border),
-        size(),
-    ]);
-    options
-}
-
 fn chat() -> Vec<Value> {
     let d = ChatOptions::default();
     let mut options = vec![target("username", true)];
@@ -315,8 +278,8 @@ pub fn options_of(kind: CardKind) -> Vec<Value> {
         CardKind::Stats => stats_server::options(),
         CardKind::Pin => pin_server::options(),
         CardKind::Gist => gist_server::options(),
-        CardKind::Trophy => trophy(),
-        CardKind::Hero => hero(),
+        CardKind::Trophy => trophy_server::options(),
+        CardKind::Hero => hero_server::options(),
         CardKind::Arcade => arcade(),
         CardKind::Chat => chat(),
     };
@@ -329,7 +292,9 @@ mod tests {
     use super::*;
     use crate::graph_server::parse_request;
     use crate::languages_server::parse_languages_request;
-    use repobeats::card::{GistOptions, PinOptions, StatsOptions, StreakOptions};
+    use repobeats::card::{
+        GistOptions, HeroOptions, PinOptions, StatsOptions, StreakOptions, TrophyOptions,
+    };
 
     /// Runs `query` through the parsers the route of `kind` uses.
     fn parse(kind: CardKind, query: &str) -> Result<(), ParamError> {

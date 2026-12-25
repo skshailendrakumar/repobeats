@@ -8,8 +8,12 @@
 //! - `icons.rs`: the cup and the laurel
 //! - `render.rs`: the SVG ([`render_trophy`])
 //!
-//! The data is fetched by `Collector::trophy` in `src/collector.rs` and the
-//! HTTP side is in `src/server.rs` and `web/trophy.html`.
+//! - `server.rs`: the routes, the card and the API lists (part of
+//!   `repobeats-server`, not of the library)
+//! - `page.html`: the page that builds the card URL, served at `/trophy`
+//!
+//! The data is fetched by `Collector::trophy` in `src/collector.rs`; the server
+//! around it is `src/server.rs`.
 //!
 //! The card is a port of
 //! [github-profile-trophy](https://github.com/ryo-ma/github-profile-trophy)
