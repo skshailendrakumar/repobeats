@@ -114,3 +114,26 @@ Every key is optional. `messages` is a string in the format above or an array of
 | <img alt="Telegram" src="../assets/chat-telegram-dark.svg"> | <img alt="Messenger" src="../assets/chat-messenger-dark.svg"> | <img alt="Hindi" src="../assets/chat-locale-hi.svg"> |
 
 Regenerate them with `CHAT_SAMPLES_DIR=out cargo test --test chat_card write_samples -- --ignored`.
+
+## API
+
+Every address the server has for this card. Replace `http://localhost:5100` with the address of your server, see [Graph server](../graph-server.md).
+
+| Address | Returns | Key |
+| --- | --- | --- |
+| `GET /chat?username=NAME` | The card as SVG. | No |
+| `GET /chat?username=NAME&format=json` | The facts of the user the card is drawn from. | Yes |
+| `GET /options?card=chat` | Every option of the card. | Yes |
+| `GET /options?card=chat&option=OPTION` | One option, such as `theme` or `layout`. | Yes |
+| `GET /themes?card=chat` | Every theme with its colors. | No |
+| `GET /locales?card=chat` | Every translated language. | No |
+| `GET /chat/sample.svg` | A card of made-up data. | No |
+| `GET /chat` | The page that builds the card URL. | No |
+
+An address that needs a key takes `Authorization: Bearer YOUR_KEY` (or `X-API-Key: YOUR_KEY`), see [API keys](../api-keys.md).
+
+```sh
+curl -H "Authorization: Bearer YOUR_KEY" "http://localhost:5100/options?card=chat&option=theme"
+```
+
+An error is `{"error": "..."}`: `400` for a wrong value, `401` without a valid key, `429` when your rate limit funnel is full.
