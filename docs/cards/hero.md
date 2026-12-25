@@ -64,3 +64,24 @@ repobeats --card hero --user spatelpatidar --hero-image me.png
 ## Privacy
 
 The photo is downloaded with a request that carries no token, so the token never goes to the image host. If the photo cannot be fetched, the card is drawn with an empty portrait and the message is printed to the log.
+
+## API
+
+Every address the server has for this card. Replace `http://localhost:5100` with the address of your server, see [Graph server](../graph-server.md).
+
+| Address | Returns | Key |
+| --- | --- | --- |
+| `GET /hero?username=NAME` | The card as SVG. | No |
+| `GET /hero?username=NAME&format=json` | The facts of the user the card is drawn from. | Yes |
+| `GET /options?card=hero` | Every option of the card. | Yes |
+| `GET /options?card=hero&option=OPTION` | One option, such as `theme` or `size`. | Yes |
+| `GET /themes?card=hero` | Every theme with its colors. | No |
+| `GET /hero` | The page that builds the card URL. | No |
+
+An address that needs a key takes `Authorization: Bearer YOUR_KEY` (or `X-API-Key: YOUR_KEY`), see [API keys](../api-keys.md).
+
+```sh
+curl -H "Authorization: Bearer YOUR_KEY" "http://localhost:5100/options?card=hero&option=theme"
+```
+
+An error is `{"error": "..."}`: `400` for a wrong value, `401` without a valid key, `429` when your rate limit funnel is full.

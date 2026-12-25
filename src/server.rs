@@ -89,12 +89,11 @@ use repobeats::{
         ARCADE_FILLS, ARCADE_GAMES, ARCADE_PICKS, ARCADE_SPEED_MAX, ARCADE_SPEED_MIN,
         ARCADE_THEMES, ARCADE_VIEWS, ActivityTheme, ArcadeOptions, AvatarSource, CARDS,
         CHAT_LOCALES, CHAT_THEMES, CardKind, CardOptions, CardSize, ChatData, ChatLayout,
-        ChatOptions, Choice, ColorScheme, ContributorsTheme, GistData, HERO_THEMES, HeroData,
-        HeroOptions, OverviewTheme, PeriodDays, PinData, TROPHY_LOCALES, TROPHY_THEMES, TrophyData,
-        TrophyOptions, UserStats, activity_theme_ids, card_ids, contributors_theme_ids,
-        overview_theme_ids, parse_activity_locale, parse_activity_theme, parse_contributors_locale,
-        parse_contributors_theme, parse_overview_locale, parse_overview_theme, render_arcade,
-        render_chat, render_graph_error, render_hero, render_trophy,
+        ChatOptions, Choice, ColorScheme, ContributorsTheme, GistData, HeroData, OverviewTheme,
+        PeriodDays, PinData, TrophyData, UserStats, activity_theme_ids, card_ids,
+        contributors_theme_ids, overview_theme_ids, parse_activity_locale, parse_activity_theme,
+        parse_contributors_locale, parse_contributors_theme, parse_overview_locale,
+        parse_overview_theme, render_arcade, render_chat, render_graph_error,
     },
     collector::Collector,
     domain::{RepositoryName, parse_username},
@@ -114,6 +113,8 @@ mod contributors_server;
 mod gist_server;
 #[path = "card/graph/server.rs"]
 mod graph_server;
+#[path = "card/hero/server.rs"]
+mod hero_server;
 #[path = "card/languages/server.rs"]
 mod languages_server;
 mod options_schema;
@@ -125,6 +126,8 @@ mod pin_server;
 mod stats_server;
 #[path = "card/streak/server.rs"]
 mod streak_server;
+#[path = "card/trophy/server.rs"]
+mod trophy_server;
 use api_access::ApiAccess;
 use options_schema::options_of;
 
@@ -185,8 +188,6 @@ macro_rules! pages {
 }
 
 pages! {
-    TROPHY_PAGE = "trophy.html",
-    HERO_PAGE = "hero.html",
     ARCADE_PAGE = "arcade.html",
     CHAT_PAGE = "chat.html",
 }
@@ -567,138 +568,6 @@ fn names_a_target(query: &str, names: &[&str]) -> bool {
     })
 }
 
-/// `/trophy`: the trophy card of `username`, or the page that builds its URL.
-async fn trophy(State(app): State<Arc<App>>, RawQuery(query): RawQuery) -> Response {
-    let query = query.unwrap_or_default();
-    if !names_a_target(&query, &["user", "username"]) {
-        return Html(TROPHY_PAGE.as_str()).into_response();
-    }
-    trophy_card(&app, &query).await
-}
-
-async fn trophy_card(app: &App, query: &str) -> Response {
-    let pairs = form_urlencoded::parse(query.as_bytes())
-        .map(|(key, value)| (key.to_ascii_lowercase(), value.trim().to_owned()))
-        .filter(|(_, value)| !value.is_empty())
-        .collect::<Vec<_>>();
-    let get = |name: &str| {
-        pairs
-            .iter()
-            .rev()
-            .find(|(key, _)| key == name)
-            .map(|(_, value)| value.as_str())
-    };
-    let Some(username) = get("username").or_else(|| get("user")) else {
-        return failure(
-            StatusCode::BAD_REQUEST,
-            &ParamError::Missing("username").to_string(),
-        );
-    };
-    let Ok(login) = parse_username(username) else {
-        let error = invalid("username", username, "use a GitHub username");
-        return failure(StatusCode::BAD_REQUEST, &error.to_string());
-    };
-    let card = match card_options(&get) {
-        Ok(card) => card,
-        Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
-    };
-    let options =
-        match TrophyOptions::from_pairs(pairs.iter().map(|(k, v)| (k.as_str(), v.as_str()))) {
-            Ok(options) => options,
-            Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
-        };
-    if let Some(refusal) = refuse_owner(app, &login) {
-        return refusal;
-    }
-    let key = login.to_ascii_lowercase();
-    let data = match app.trophies.get(&key, app.ttl) {
-        Some(data) => data,
-        None => match fetch_trophy(app, &login).await {
-            Ok(data) => {
-                let data = Arc::new(data);
-                app.trophies.put(key, Arc::clone(&data), app.ttl);
-                data
-            }
-            Err(error) => return github_failure(&login, &error),
-        },
-    };
-    if wants_json(query) {
-        return json(StatusCode::OK, DATA_CACHE, &*data);
-    }
-    svg(
-        StatusCode::OK,
-        "public, max-age=1800",
-        render_trophy(&data, Utc::now(), card, &options),
-    )
-}
-
-/// `/hero`: the hero card of `username`, or the page that builds its URL.
-async fn hero(State(app): State<Arc<App>>, RawQuery(query): RawQuery) -> Response {
-    let query = query.unwrap_or_default();
-    if !names_a_target(&query, &["user", "username"]) {
-        return Html(HERO_PAGE.as_str()).into_response();
-    }
-    hero_card(&app, &query).await
-}
-
-async fn hero_card(app: &App, query: &str) -> Response {
-    let pairs = form_urlencoded::parse(query.as_bytes())
-        .map(|(key, value)| (key.to_ascii_lowercase(), value.trim().to_owned()))
-        .filter(|(_, value)| !value.is_empty())
-        .collect::<Vec<_>>();
-    let get = |name: &str| {
-        pairs
-            .iter()
-            .rev()
-            .find(|(key, _)| key == name)
-            .map(|(_, value)| value.as_str())
-    };
-    let Some(username) = get("username").or_else(|| get("user")) else {
-        return failure(
-            StatusCode::BAD_REQUEST,
-            &ParamError::Missing("username").to_string(),
-        );
-    };
-    let Ok(login) = parse_username(username) else {
-        let error = invalid("username", username, "use a GitHub username");
-        return failure(StatusCode::BAD_REQUEST, &error.to_string());
-    };
-    let card = match card_options(&get) {
-        Ok(card) => card,
-        Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
-    };
-    let options = match HeroOptions::from_pairs(pairs.iter().map(|(k, v)| (k.as_str(), v.as_str())))
-    {
-        Ok(options) => options,
-        Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
-    };
-    if let Some(refusal) = refuse_owner(app, &login) {
-        return refusal;
-    }
-    // The profile and its photo are cached, so every theme and color of a
-    // user is drawn from one fetch.
-    let key = login.to_ascii_lowercase();
-    let data = match app.heroes.get(&key, app.ttl) {
-        Some(data) => data,
-        None => match fetch_hero(app, &login).await {
-            Ok(data) => {
-                let data = Arc::new(data);
-                app.heroes.put(key, Arc::clone(&data), app.ttl);
-                data
-            }
-            Err(error) => return github_failure(&login, &error),
-        },
-    };
-    if wants_json(query) {
-        return json(StatusCode::OK, DATA_CACHE, &*data);
-    }
-    svg(
-        StatusCode::OK,
-        "public, max-age=1800",
-        render_hero(&data, card, &options),
-    )
-}
-
 /// `/arcade`: the arcade card of `username`, or the page that builds its URL.
 async fn arcade(State(app): State<Arc<App>>, RawQuery(query): RawQuery) -> Response {
     let query = query.unwrap_or_default();
@@ -752,34 +621,6 @@ async fn arcade(State(app): State<Arc<App>>, RawQuery(query): RawQuery) -> Respo
         "public, max-age=1800",
         render_arcade(&calendar, card, &options),
     )
-}
-
-async fn fetch_hero(app: &App, login: &str) -> Result<HeroData> {
-    let mut result = app.collector.hero(login).await;
-    for collector in &app.spare_collectors {
-        match &result {
-            Err(error) if is_token_failure(&error.to_string()) => {
-                result = collector.hero(login).await;
-            }
-            _ => break,
-        }
-    }
-    result
-}
-
-/// Asks GitHub with the first token, then with each spare one while the answer
-/// is about the token (missing, rejected or rate limited).
-async fn fetch_trophy(app: &App, login: &str) -> Result<TrophyData> {
-    let mut result = app.collector.trophy(login).await;
-    for collector in &app.spare_collectors {
-        match &result {
-            Err(error) if is_token_failure(&error.to_string()) => {
-                result = collector.trophy(login).await;
-            }
-            _ => break,
-        }
-    }
-    result
 }
 
 fn is_token_failure(message: &str) -> bool {
@@ -873,7 +714,7 @@ fn card_locales(kind: CardKind) -> Option<serde_json::Value> {
         CardKind::Contributors => Some(contributors_server::locales()),
         CardKind::Streak => Some(streak_server::locales()),
         CardKind::Stats => Some(stats_server::locales()),
-        CardKind::Trophy => list!(TROPHY_LOCALES),
+        CardKind::Trophy => Some(trophy_server::locales()),
         CardKind::Pin => Some(pin_server::locales()),
         CardKind::Gist => Some(gist_server::locales()),
         CardKind::Chat => list!(CHAT_LOCALES),
@@ -1200,29 +1041,8 @@ fn themes_of(kind: CardKind) -> Vec<serde_json::Value> {
                 })
             })
             .collect(),
-        CardKind::Trophy => TROPHY_THEMES
-            .iter()
-            .map(|theme| {
-                let mut entry = serde_json::Map::new();
-                entry.insert("id".into(), theme.id.into());
-                for (name, color) in theme.colors() {
-                    entry.insert(name.into(), color.into());
-                }
-                serde_json::Value::Object(entry)
-            })
-            .collect(),
-        CardKind::Hero => HERO_THEMES
-            .iter()
-            .map(|theme| {
-                let mut entry = serde_json::Map::new();
-                entry.insert("id".into(), theme.id.into());
-                entry.insert("name".into(), theme.name.into());
-                for (name, color) in theme.colors() {
-                    entry.insert(name.into(), color.into());
-                }
-                serde_json::Value::Object(entry)
-            })
-            .collect(),
+        CardKind::Trophy => trophy_server::themes(),
+        CardKind::Hero => hero_server::themes(),
         CardKind::Arcade => ARCADE_THEMES
             .iter()
             .map(|theme| {
@@ -1320,9 +1140,9 @@ async fn main() -> Result<()> {
         .merge(stats_server::routes())
         .merge(pin_server::routes())
         .merge(gist_server::routes())
+        .merge(trophy_server::routes())
+        .merge(hero_server::routes())
         .route("/locales", get(locales))
-        .route("/trophy", get(trophy))
-        .route("/hero", get(hero))
         .route("/arcade", get(arcade))
         .route("/arcade/games", get(arcade_games))
         .route("/arcade/options", get(arcade_options))
@@ -1335,14 +1155,6 @@ async fn main() -> Result<()> {
         )
         .route("/chat", get(chat))
         .route("/chat/sample.svg", get(chat_sample))
-        .route(
-            "/trophy.html",
-            get(|RawQuery(query): RawQuery| async move { moved("/trophy", query) }),
-        )
-        .route(
-            "/hero.html",
-            get(|RawQuery(query): RawQuery| async move { moved("/hero", query) }),
-        )
         .route("/themes", get(themes))
         .route("/logo.svg", get(logo))
         .route("/main-logo.svg", get(main_logo))
@@ -1371,8 +1183,8 @@ async fn main() -> Result<()> {
 mod tests {
     use super::*;
     use repobeats::card::{
-        ACTIVITY_THEMES, CONTRIBUTORS_THEMES, GIST_THEMES, GRAPH_THEMES, LANGUAGE_THEMES,
-        OVERVIEW_THEMES, PIN_THEMES, STATS_THEMES, STREAK_THEMES,
+        ACTIVITY_THEMES, CONTRIBUTORS_THEMES, GIST_THEMES, GRAPH_THEMES, HERO_THEMES,
+        LANGUAGE_THEMES, OVERVIEW_THEMES, PIN_THEMES, STATS_THEMES, STREAK_THEMES, TROPHY_THEMES,
     };
 
     #[test]
@@ -1384,8 +1196,8 @@ mod tests {
             ("/stats", &stats_server::PAGE),
             ("/pin", &pin_server::PAGE),
             ("/gist", &gist_server::PAGE),
-            ("/trophy", &TROPHY_PAGE),
-            ("/hero", &HERO_PAGE),
+            ("/trophy", &trophy_server::PAGE),
+            ("/hero", &hero_server::PAGE),
             ("/arcade", &ARCADE_PAGE),
             ("/overview", &overview_server::PAGE),
             ("/activity", &activity_server::PAGE),

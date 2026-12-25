@@ -8,8 +8,12 @@
 //! - `portrait.rs`: the photo as colored cells ([`Portrait`])
 //! - `font.rs`: the 5x7 dot-matrix letters of the banner
 //! - `render.rs`: the SVG ([`render_hero`])
+//! - `server.rs`: the routes, the card and the API lists (part of
+//!   `repobeats-server`, not of the library)
+//! - `page.html`: the page that builds the card URL, served at `/hero`
 //!
-//! The data is fetched by `Collector::hero` in `src/collector.rs`.
+//! The data is fetched by `Collector::hero` in `src/collector.rs`; the server
+//! around it is `src/server.rs`.
 
 mod data;
 mod font;

@@ -77,3 +77,25 @@ Stars, languages and the account's oldest date are read from the 50 most starred
 - Empty values such as `title=` are ignored.
 - Redis and static regeneration are not ported. The server caches each user's data in memory for `REPOBEATS_CACHE_SECONDS`.
 - Spare tokens are `GITHUB_TOKEN1` and `GITHUB_TOKEN2` on the server, tried when the main token is missing, rejected or rate limited.
+
+## API
+
+Every address the server has for this card. Replace `http://localhost:5100` with the address of your server, see [Graph server](../graph-server.md).
+
+| Address | Returns | Key |
+| --- | --- | --- |
+| `GET /trophy?username=NAME` | The card as SVG. | No |
+| `GET /trophy?username=NAME&format=json` | The facts of the user the card is drawn from. | Yes |
+| `GET /options?card=trophy` | Every option of the card. | Yes |
+| `GET /options?card=trophy&option=OPTION` | One option, such as `theme` or `locale`. | Yes |
+| `GET /themes?card=trophy` | Every theme with its colors. | No |
+| `GET /locales?card=trophy` | Every translated language. | No |
+| `GET /trophy` | The page that builds the card URL. | No |
+
+An address that needs a key takes `Authorization: Bearer YOUR_KEY` (or `X-API-Key: YOUR_KEY`), see [API keys](../api-keys.md).
+
+```sh
+curl -H "Authorization: Bearer YOUR_KEY" "http://localhost:5100/options?card=trophy&option=theme"
+```
+
+An error is `{"error": "..."}`: `400` for a wrong value, `401` without a valid key, `429` when your rate limit funnel is full.
