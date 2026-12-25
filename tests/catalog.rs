@@ -46,7 +46,7 @@ fn the_docs_and_action_name_every_option_value() {
 
 #[test]
 fn the_page_description_names_every_game() {
-    let page = read("web/arcade.html").to_lowercase();
+    let page = read("src/card/arcade/page.html").to_lowercase();
     let meta = page.split("name=\"description\"").nth(1).unwrap();
     let meta = meta.split("/>").next().unwrap();
     for game in ARCADE_GAMES {

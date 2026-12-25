@@ -10,7 +10,7 @@ use super::*;
 use serde_json::{Value, json};
 
 pub(crate) const ERROR: &str = "error";
-const IGNORED: &str = "ignored";
+pub(crate) const IGNORED: &str = "ignored";
 pub(crate) const CLAMPED: &str = "clamped";
 
 pub(crate) fn flag(name: &str, default: bool) -> Value {
@@ -175,97 +175,6 @@ pub(crate) fn repocard(kind: CardKind, theme: &str, radius: f64) -> Vec<Value> {
     options
 }
 
-fn chat() -> Vec<Value> {
-    let d = ChatOptions::default();
-    let mut options = vec![target("username", true)];
-    options.extend(look(CardKind::Chat, d.theme.id));
-    options.extend([
-        one_of(
-            "layout",
-            ids(&[
-                "default",
-                "whatsapp",
-                "imessage",
-                "instagram",
-                "telegram",
-                "messenger",
-            ]),
-            "default",
-        ),
-        text("name"),
-        text("status"),
-        text("label"),
-        // an https address works in the GitHub Action only
-        one_of("avatar", ids(&["github", "none"]), "github"),
-        text("messages"),
-        json!({ "name": "show_time", "type": "boolean", "default": null }),
-        json!({ "name": "show_input", "type": "boolean", "default": null }),
-        json!({ "name": "time", "type": "time", "default": "09:41", "invalid": IGNORED }),
-        integer("width", Value::Null, 320, 1_400, CLAMPED),
-        flag("hide_border", d.hide_border),
-        number(
-            "border_radius",
-            "number",
-            json!(d.border_radius),
-            Some(0.0),
-            Some(60.0),
-            IGNORED,
-        ),
-        size(),
-    ]);
-    for name in [
-        "bg_color",
-        "header_color",
-        "text_color",
-        "sent_color",
-        "sent_text_color",
-        "recv_color",
-        "accent_color",
-    ] {
-        options.push(color(name, false, IGNORED));
-    }
-    options
-}
-
-fn arcade() -> Vec<Value> {
-    let d = ArcadeOptions::default();
-    let games = ARCADE_GAMES
-        .iter()
-        .map(|g| json!({ "id": g.id, "label": g.name }))
-        .collect();
-    let mut options = vec![
-        target("username", true),
-        one_of("game", games, d.game.info().id),
-    ];
-    options.extend(look(CardKind::Arcade, d.theme.id));
-    options.extend([
-        choices("view", &ARCADE_VIEWS, d.view),
-        number(
-            "speed",
-            "number",
-            json!(d.speed),
-            Some(ARCADE_SPEED_MIN),
-            Some(ARCADE_SPEED_MAX),
-            ERROR,
-        ),
-        choices("fill", &ARCADE_FILLS, d.fill),
-        choices("pick", &ARCADE_PICKS, d.pick),
-        number("seed", "integer", json!(d.seed), Some(0.0), None, ERROR),
-        flag("hide_border", d.hide_border),
-        size(),
-    ]);
-    options
-}
-
-fn choices<T: Copy + PartialEq>(name: &str, all: &[Choice<T>], default: T) -> Value {
-    let values = all
-        .iter()
-        .map(|c| json!({ "id": c.id, "label": c.label }))
-        .collect();
-    let default = all.iter().find(|c| c.value == default).map(|c| c.id);
-    one_of(name, values, default)
-}
-
 /// The options of `kind`, in the order its page would list them.
 pub fn options_of(kind: CardKind) -> Vec<Value> {
     let mut options = match kind {
@@ -280,8 +189,8 @@ pub fn options_of(kind: CardKind) -> Vec<Value> {
         CardKind::Gist => gist_server::options(),
         CardKind::Trophy => trophy_server::options(),
         CardKind::Hero => hero_server::options(),
-        CardKind::Arcade => arcade(),
-        CardKind::Chat => chat(),
+        CardKind::Arcade => arcade_server::options(),
+        CardKind::Chat => chat_server::options(),
     };
     options.extend(animation());
     options
@@ -293,7 +202,8 @@ mod tests {
     use crate::graph_server::parse_request;
     use crate::languages_server::parse_languages_request;
     use repobeats::card::{
-        GistOptions, HeroOptions, PinOptions, StatsOptions, StreakOptions, TrophyOptions,
+        ArcadeOptions, ChatOptions, GistOptions, HeroOptions, PinOptions, StatsOptions,
+        StreakOptions, TrophyOptions,
     };
 
     /// Runs `query` through the parsers the route of `kind` uses.

@@ -8,6 +8,9 @@
 //! - `data.rs`: the profile ([`ChatData`]) and the messages ([`ChatMessage`])
 //! - `options.rs`: the options read from a query ([`ChatOptions`])
 //! - `render.rs`: the SVG ([`render_chat`])
+//! - `server.rs`: the routes, the card and the API lists (part of
+//!   `repobeats-server`, not of the library)
+//! - `page.html`: the page that builds the card URL, served at `/chat`
 //!
 //! The profile is fetched by `Collector::chat` in `src/collector.rs`.
 

@@ -86,14 +86,11 @@ use axum::{
 use chrono::{Duration as Days, NaiveDate, Utc};
 use repobeats::{
     card::{
-        ARCADE_FILLS, ARCADE_GAMES, ARCADE_PICKS, ARCADE_SPEED_MAX, ARCADE_SPEED_MIN,
-        ARCADE_THEMES, ARCADE_VIEWS, ActivityTheme, ArcadeOptions, AvatarSource, CARDS,
-        CHAT_LOCALES, CHAT_THEMES, CardKind, CardOptions, CardSize, ChatData, ChatLayout,
-        ChatOptions, Choice, ColorScheme, ContributorsTheme, GistData, HeroData, OverviewTheme,
-        PeriodDays, PinData, TrophyData, UserStats, activity_theme_ids, card_ids,
-        contributors_theme_ids, overview_theme_ids, parse_activity_locale, parse_activity_theme,
-        parse_contributors_locale, parse_contributors_theme, parse_overview_locale,
-        parse_overview_theme, render_arcade, render_chat, render_graph_error,
+        ActivityTheme, CARDS, CardKind, CardOptions, CardSize, ChatData, ColorScheme,
+        ContributorsTheme, GistData, HeroData, OverviewTheme, PeriodDays, PinData, TrophyData,
+        UserStats, activity_theme_ids, card_ids, contributors_theme_ids, overview_theme_ids,
+        parse_activity_locale, parse_activity_theme, parse_contributors_locale,
+        parse_contributors_theme, parse_overview_locale, parse_overview_theme, render_graph_error,
     },
     collector::Collector,
     domain::{RepositoryName, parse_username},
@@ -107,6 +104,10 @@ use serde::Serialize;
 #[path = "card/activity/server.rs"]
 mod activity_server;
 mod api_access;
+#[path = "card/arcade/server.rs"]
+mod arcade_server;
+#[path = "card/chat/server.rs"]
+mod chat_server;
 #[path = "card/contributors/server.rs"]
 mod contributors_server;
 #[path = "card/gist/server.rs"]
@@ -180,17 +181,6 @@ fn compose(page: &str) -> String {
     html
 }
 
-macro_rules! pages {
-    ($($name:ident = $file:literal),* $(,)?) => {
-        $(static $name: LazyLock<String> =
-            LazyLock::new(|| compose(include_str!(concat!("../web/", $file))));)*
-    };
-}
-
-pages! {
-    ARCADE_PAGE = "arcade.html",
-    CHAT_PAGE = "chat.html",
-}
 const LOGO: &str = include_str!("../assets/logo.svg");
 const MAINLOGO: &str = include_str!("../assets/main-logo.svg");
 const MAX_CACHE_ENTRIES: usize = 500;
@@ -568,61 +558,6 @@ fn names_a_target(query: &str, names: &[&str]) -> bool {
     })
 }
 
-/// `/arcade`: the arcade card of `username`, or the page that builds its URL.
-async fn arcade(State(app): State<Arc<App>>, RawQuery(query): RawQuery) -> Response {
-    let query = query.unwrap_or_default();
-    if !names_a_target(&query, &["user", "username"]) {
-        return Html(ARCADE_PAGE.as_str()).into_response();
-    }
-    let pairs = form_urlencoded::parse(query.as_bytes())
-        .map(|(key, value)| (key.to_ascii_lowercase(), value.trim().to_owned()))
-        .filter(|(_, value)| !value.is_empty())
-        .collect::<Vec<_>>();
-    let get = |name: &str| {
-        pairs
-            .iter()
-            .rev()
-            .find(|(key, _)| key == name)
-            .map(|(_, value)| value.as_str())
-    };
-    let Some(username) = get("username").or_else(|| get("user")) else {
-        return failure(
-            StatusCode::BAD_REQUEST,
-            &ParamError::Missing("username").to_string(),
-        );
-    };
-    let Ok(login) = parse_username(username) else {
-        let error = invalid("username", username, "use a GitHub username");
-        return failure(StatusCode::BAD_REQUEST, &error.to_string());
-    };
-    let card = match card_options(&get) {
-        Ok(card) => card,
-        Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
-    };
-    let options =
-        match ArcadeOptions::from_pairs(pairs.iter().map(|(k, v)| (k.as_str(), v.as_str()))) {
-            Ok(options) => options,
-            Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
-        };
-    if let Some(refusal) = refuse_owner(&app, &login) {
-        return refusal;
-    }
-    // The calendar is the one the graph card caches.
-    let calendar = match app.calendar(&login, Utc::now().date_naive()).await {
-        Ok(calendar) => calendar,
-        Err(error) => return github_failure(&login, &error),
-    };
-    if wants_json(&query) {
-        let body = calendar_json(&calendar.login, calendar.name.as_deref(), &calendar.days);
-        return json(StatusCode::OK, DATA_CACHE, &body);
-    }
-    svg(
-        StatusCode::OK,
-        "public, max-age=1800",
-        render_arcade(&calendar, card, &options),
-    )
-}
-
 fn is_token_failure(message: &str) -> bool {
     ["(401)", "(403)", "needs a GitHub token"]
         .iter()
@@ -701,11 +636,6 @@ fn card_param(query: &str) -> Option<String> {
 
 /// The translations of a card, or `None` for a card without any.
 fn card_locales(kind: CardKind) -> Option<serde_json::Value> {
-    macro_rules! list {
-        ($locales:expr) => {
-            Some(locales_of($locales.iter().map(|l| (l.id, l.name))))
-        };
-    }
     match kind {
         CardKind::Graph => Some(graph_server::locales()),
         CardKind::Languages => Some(languages_server::locales()),
@@ -717,7 +647,7 @@ fn card_locales(kind: CardKind) -> Option<serde_json::Value> {
         CardKind::Trophy => Some(trophy_server::locales()),
         CardKind::Pin => Some(pin_server::locales()),
         CardKind::Gist => Some(gist_server::locales()),
-        CardKind::Chat => list!(CHAT_LOCALES),
+        CardKind::Chat => Some(chat_server::locales()),
         CardKind::Hero | CardKind::Arcade => None,
     }
 }
@@ -752,25 +682,6 @@ async fn cards() -> Response {
         .map(|card| serde_json::json!({ "id": card.id, "name": card.name, "route": card.route }))
         .collect();
     json(StatusCode::OK, LIST_CACHE, &list)
-}
-
-fn game_list() -> Vec<serde_json::Value> {
-    ARCADE_GAMES
-        .iter()
-        .map(|game| {
-            serde_json::json!({
-                "id": game.id,
-                "name": game.name,
-                "description": game.description,
-                "options": game.options,
-            })
-        })
-        .collect()
-}
-
-/// `GET /arcade/games`: the games of the arcade card.
-async fn arcade_games() -> Response {
-    json(StatusCode::OK, LIST_CACHE, &game_list())
 }
 
 /// `GET /options?card=NAME`: the options of a card, or with `option=theme`,
@@ -815,13 +726,6 @@ async fn options(RawQuery(query): RawQuery) -> Response {
         entry.insert("values".into(), themes_of(info.kind).into());
     }
     json(StatusCode::OK, LIST_CACHE, &entry)
-}
-
-/// `GET /arcade/options`: the options the arcade page fills its dropdowns from.
-/// Open like `/arcade/games`, because a page cannot hold an API key.
-async fn arcade_options() -> Response {
-    let body = serde_json::json!({ "card": "arcade", "options": options_of(CardKind::Arcade) });
-    json(StatusCode::OK, LIST_CACHE, &body)
 }
 
 /// `GET /api/calendar?user=name`: the contributions of the last year.
@@ -885,139 +789,6 @@ async fn themes(RawQuery(query): RawQuery) -> Response {
     json(StatusCode::OK, LIST_CACHE, &themes_of(kind))
 }
 
-/// `/chat`: the chat card of `username`, or the page that builds its URL.
-async fn chat(State(app): State<Arc<App>>, RawQuery(query): RawQuery) -> Response {
-    let query = query.unwrap_or_default();
-    if !names_a_target(&query, &["user", "username"]) {
-        return Html(CHAT_PAGE.as_str()).into_response();
-    }
-    chat_card(&app, &query).await
-}
-
-async fn chat_card(app: &App, query: &str) -> Response {
-    let pairs = form_urlencoded::parse(query.as_bytes())
-        .map(|(key, value)| (key.to_ascii_lowercase(), value.trim().to_owned()))
-        .filter(|(_, value)| !value.is_empty())
-        .collect::<Vec<_>>();
-    let get = |name: &str| {
-        pairs
-            .iter()
-            .rev()
-            .find(|(key, _)| key == name)
-            .map(|(_, value)| value.as_str())
-    };
-    let Some(username) = get("username").or_else(|| get("user")) else {
-        return failure(
-            StatusCode::BAD_REQUEST,
-            &ParamError::Missing("username").to_string(),
-        );
-    };
-    let Ok(login) = parse_username(username) else {
-        let error = invalid("username", username, "use a GitHub username");
-        return failure(StatusCode::BAD_REQUEST, &error.to_string());
-    };
-    let card = match card_options(&get) {
-        Ok(card) => card,
-        Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
-    };
-    let options = match ChatOptions::from_pairs(pairs.iter().map(|(k, v)| (k.as_str(), v.as_str())))
-    {
-        Ok(options) => options,
-        Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
-    };
-    // The server never fetches an address a visitor chose. Only the GitHub
-    // avatar of the user can be shown here; `avatar=https://…` is for the Action.
-    if matches!(options.avatar, AvatarSource::Url(_)) {
-        let error = invalid(
-            "avatar",
-            "an address",
-            "use none, or leave it out for the GitHub avatar (an https address works in the Action only)",
-        );
-        return failure(StatusCode::BAD_REQUEST, &error.to_string());
-    }
-    if let Some(refusal) = refuse_owner(app, &login) {
-        return refusal;
-    }
-    // The profile, repositories and avatar are cached, so every layout, theme
-    // and language of a user is drawn from one fetch.
-    let key = login.to_ascii_lowercase();
-    let data = match app.chats.get(&key, app.ttl) {
-        Some(data) => data,
-        None => match fetch_chat(app, &login).await {
-            Ok(data) => {
-                let data = Arc::new(data);
-                app.chats.put(key, Arc::clone(&data), app.ttl);
-                data
-            }
-            Err(error) => return github_failure(&login, &error),
-        },
-    };
-    if wants_json(query) {
-        return json(StatusCode::OK, DATA_CACHE, &*data);
-    }
-    svg(
-        StatusCode::OK,
-        "public, max-age=1800",
-        render_chat(&data, card, &options),
-    )
-}
-
-async fn fetch_chat(app: &App, login: &str) -> Result<ChatData> {
-    let avatar = AvatarSource::GitHub;
-    let mut result = app.collector.chat(login, &avatar).await;
-    for collector in &app.spare_collectors {
-        match &result {
-            Err(error) if is_token_failure(&error.to_string()) => {
-                result = collector.chat(login, &avatar).await;
-            }
-            _ => break,
-        }
-    }
-    result
-}
-
-/// A chat card of made-up data, for the page above. `layout`, `theme` and
-/// `locale` (and the other chat options) are read from the query; what is left
-/// out is picked at random, so every visit shows a different card. Nothing is
-/// fetched from GitHub.
-async fn chat_sample(RawQuery(query): RawQuery) -> Response {
-    let query = query.unwrap_or_default();
-    let mut options = match ChatOptions::from_query(&query) {
-        Ok(options) => options,
-        Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
-    };
-    let asked = |name: &str| {
-        form_urlencoded::parse(query.as_bytes())
-            .any(|(key, value)| key.eq_ignore_ascii_case(name) && !value.trim().is_empty())
-    };
-    let pick = Utc::now().timestamp_subsec_nanos() as usize;
-    if !asked("layout") {
-        options.layout = ChatLayout::ALL[pick % ChatLayout::ALL.len()];
-    }
-    if !asked("theme") {
-        options.theme = &CHAT_THEMES[(pick / 7) % CHAT_THEMES.len()];
-    }
-    if !asked("locale") {
-        options.locale = &CHAT_LOCALES[(pick / 97) % CHAT_LOCALES.len()];
-    }
-    let pairs = form_urlencoded::parse(query.as_bytes())
-        .map(|(key, value)| (key.to_ascii_lowercase(), value.trim().to_owned()))
-        .collect::<Vec<_>>();
-    let get = |name: &str| {
-        pairs
-            .iter()
-            .rev()
-            .find(|(key, value)| key == name && !value.is_empty())
-            .map(|(_, value)| value.as_str())
-    };
-    let card = match card_options(&get) {
-        Ok(card) => card,
-        Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
-    };
-    let svg = render_chat(&ChatData::sample(), card, &options);
-    self::svg(StatusCode::OK, "no-store", svg)
-}
-
 /// Each entry: `id`, the swatch colors, and a `name` where the card has one.
 fn themes_of(kind: CardKind) -> Vec<serde_json::Value> {
     match kind {
@@ -1027,34 +798,10 @@ fn themes_of(kind: CardKind) -> Vec<serde_json::Value> {
         CardKind::Stats => stats_server::themes(),
         CardKind::Pin => pin_server::themes(),
         CardKind::Gist => gist_server::themes(),
-        CardKind::Chat => CHAT_THEMES
-            .iter()
-            .map(|theme| {
-                let palette = theme.palette(ChatLayout::Default);
-                serde_json::json!({
-                    "id": theme.id,
-                    "name": theme.name,
-                    "bg": palette.bg,
-                    "recv": palette.recv_bg,
-                    "sent": palette.sent_bg,
-                    "text": palette.recv_text,
-                })
-            })
-            .collect(),
+        CardKind::Chat => chat_server::themes(),
         CardKind::Trophy => trophy_server::themes(),
         CardKind::Hero => hero_server::themes(),
-        CardKind::Arcade => ARCADE_THEMES
-            .iter()
-            .map(|theme| {
-                let mut entry = serde_json::Map::new();
-                entry.insert("id".into(), theme.id.into());
-                entry.insert("name".into(), theme.name.into());
-                for (name, color) in theme.colors() {
-                    entry.insert(name.into(), color.into());
-                }
-                serde_json::Value::Object(entry)
-            })
-            .collect(),
+        CardKind::Arcade => arcade_server::themes(),
         CardKind::Overview => overview_server::themes(),
         CardKind::Activity => activity_server::themes(),
         CardKind::Contributors => contributors_server::themes(),
@@ -1142,19 +889,12 @@ async fn main() -> Result<()> {
         .merge(gist_server::routes())
         .merge(trophy_server::routes())
         .merge(hero_server::routes())
+        .merge(arcade_server::routes())
+        .merge(chat_server::routes())
         .route("/locales", get(locales))
-        .route("/arcade", get(arcade))
-        .route("/arcade/games", get(arcade_games))
-        .route("/arcade/options", get(arcade_options))
         .route("/cards", get(cards))
         .route("/options", get(options))
         .route("/api/calendar", get(api_calendar))
-        .route(
-            "/arcade.html",
-            get(|RawQuery(query): RawQuery| async move { moved("/arcade", query) }),
-        )
-        .route("/chat", get(chat))
-        .route("/chat/sample.svg", get(chat_sample))
         .route("/themes", get(themes))
         .route("/logo.svg", get(logo))
         .route("/main-logo.svg", get(main_logo))
@@ -1183,8 +923,9 @@ async fn main() -> Result<()> {
 mod tests {
     use super::*;
     use repobeats::card::{
-        ACTIVITY_THEMES, CONTRIBUTORS_THEMES, GIST_THEMES, GRAPH_THEMES, HERO_THEMES,
-        LANGUAGE_THEMES, OVERVIEW_THEMES, PIN_THEMES, STATS_THEMES, STREAK_THEMES, TROPHY_THEMES,
+        ACTIVITY_THEMES, ArcadeOptions, CONTRIBUTORS_THEMES, GIST_THEMES, GRAPH_THEMES,
+        HERO_THEMES, LANGUAGE_THEMES, OVERVIEW_THEMES, PIN_THEMES, STATS_THEMES, STREAK_THEMES,
+        TROPHY_THEMES,
     };
 
     #[test]
@@ -1198,7 +939,7 @@ mod tests {
             ("/gist", &gist_server::PAGE),
             ("/trophy", &trophy_server::PAGE),
             ("/hero", &hero_server::PAGE),
-            ("/arcade", &ARCADE_PAGE),
+            ("/arcade", &arcade_server::PAGE),
             ("/overview", &overview_server::PAGE),
             ("/activity", &activity_server::PAGE),
             ("/contributors", &contributors_server::PAGE),
@@ -1378,7 +1119,7 @@ mod tests {
 
     #[test]
     fn the_game_list_agrees_with_the_parser() {
-        for game in game_list() {
+        for game in arcade_server::game_list() {
             let id = game["id"].as_str().unwrap();
             assert!(ArcadeOptions::from_query(&format!("game={id}")).is_ok());
         }

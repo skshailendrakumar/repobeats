@@ -67,3 +67,26 @@ HTTP server: `GET /arcade?username=YOUR_NAME&game=crane&view=3d`. Open `/arcade`
 ## Loop length and file size
 
 A loop depends on how many days are active. With about 200 active days at speed 1, the flat crane takes about 3 minutes and the 3D crane about 5.5. Pac-Man takes about a minute, fishing about two and a half minutes, Tetris and the race about 20 seconds. The 3D crane file is about 650 KB, the others 100 to 150 KB.
+
+## API
+
+Every address the server has for this card. Replace `http://localhost:5100` with the address of your server, see [Graph server](../graph-server.md).
+
+| Address | Returns | Key |
+| --- | --- | --- |
+| `GET /arcade?username=NAME` | The card as SVG. | No |
+| `GET /arcade?username=NAME&format=json` | The contributions the game is played on. | Yes |
+| `GET /options?card=arcade` | Every option of the card. | Yes |
+| `GET /options?card=arcade&option=OPTION` | One option, such as `theme` or `game`. | Yes |
+| `GET /themes?card=arcade` | Every theme with its colors. | No |
+| `GET /arcade/games` | Every game with its options. | No |
+| `GET /arcade/options` | Every option, for the dropdowns of the page. | No |
+| `GET /arcade` | The page that builds the card URL. | No |
+
+An address that needs a key takes `Authorization: Bearer YOUR_KEY` (or `X-API-Key: YOUR_KEY`), see [API keys](../api-keys.md).
+
+```sh
+curl -H "Authorization: Bearer YOUR_KEY" "http://localhost:5100/options?card=arcade&option=theme"
+```
+
+An error is `{"error": "..."}`: `400` for a wrong value, `401` without a valid key, `429` when your rate limit funnel is full.

@@ -19,6 +19,9 @@
 //! - `fishing/`: every active day is a fish and a boat catches them
 //! - `crane/`: the container crane. `crane/mod.rs` has what both views share,
 //!   `crane/2d/` is the flat view and `crane/3d/` the isometric one
+//! - `server.rs`: the routes, the card and the API lists (part of
+//!   `repobeats-server`, not of the library)
+//! - `page.html`: the page that builds the card URL, served at `/arcade`
 //!
 //! To add a game: make a folder with a `mod.rs`, add a variant to [`ArcadeGame`]
 //! and its row to [`ARCADE_GAMES`] in `options.rs`, and add one arm to the
