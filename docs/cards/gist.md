@@ -74,3 +74,25 @@ As in github-readme-stats, a wrong number or color does not stop the card: it is
 ## Language
 
 `locale=` translates the card. Add it to the card URL on the server, or to `gist_options` in the Action. The default is `en`. The server lists the 64 translated codes at `/locales?card=gist`. Codes work as on [Locales](locales.md). Other language codes are drawn in English. It translates "No description provided" and the labels read out to screen readers. The gist name, its description and the language name stay as they are.
+
+## API
+
+Every address the server has for this card. Replace `http://localhost:5100` with the address of your server, see [Graph server](../graph-server.md).
+
+| Address | Returns | Key |
+| --- | --- | --- |
+| `GET /gist?id=GIST_ID` | The card as SVG. | No |
+| `GET /gist?id=GIST_ID&format=json` | The facts of the gist the card is drawn from. | Yes |
+| `GET /options?card=gist` | Every option of the card. | Yes |
+| `GET /options?card=gist&option=OPTION` | One option, such as `theme` or `locale`. | Yes |
+| `GET /themes?card=gist` | Every theme with its colors. | No |
+| `GET /locales?card=gist` | Every translated language. | No |
+| `GET /gist` | The page that builds the card URL. | No |
+
+An address that needs a key takes `Authorization: Bearer YOUR_KEY` (or `X-API-Key: YOUR_KEY`), see [API keys](../api-keys.md).
+
+```sh
+curl -H "Authorization: Bearer YOUR_KEY" "http://localhost:5100/options?card=gist&option=theme"
+```
+
+An error is `{"error": "..."}`: `400` for a wrong value, `401` without a valid key, `429` when your rate limit funnel is full.

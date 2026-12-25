@@ -148,7 +148,7 @@ pub(crate) fn repo_card(kind: CardKind, theme: &str) -> Vec<Value> {
 }
 
 /// What the pin and gist cards share.
-fn repocard(kind: CardKind, theme: &str, radius: f64) -> Vec<Value> {
+pub(crate) fn repocard(kind: CardKind, theme: &str, radius: f64) -> Vec<Value> {
     let mut options = look(kind, theme);
     options.extend([
         flag("show_owner", false),
@@ -172,27 +172,6 @@ fn repocard(kind: CardKind, theme: &str, radius: f64) -> Vec<Value> {
     ] {
         options.push(color(name, name == "bg_color", IGNORED));
     }
-    options
-}
-
-fn pin() -> Vec<Value> {
-    let d = PinOptions::default();
-    let mut options = vec![target("repo", true), target("username", false)];
-    options.extend(repocard(CardKind::Pin, d.theme.id, d.border_radius));
-    options.push(integer(
-        "description_lines_count",
-        Value::Null,
-        1,
-        3,
-        CLAMPED,
-    ));
-    options
-}
-
-fn gist() -> Vec<Value> {
-    let d = GistOptions::default();
-    let mut options = vec![target("id", true)];
-    options.extend(repocard(CardKind::Gist, d.theme.id, d.border_radius));
     options
 }
 
@@ -334,8 +313,8 @@ pub fn options_of(kind: CardKind) -> Vec<Value> {
         CardKind::Contributors => contributors_server::options(),
         CardKind::Streak => streak_server::options(),
         CardKind::Stats => stats_server::options(),
-        CardKind::Pin => pin(),
-        CardKind::Gist => gist(),
+        CardKind::Pin => pin_server::options(),
+        CardKind::Gist => gist_server::options(),
         CardKind::Trophy => trophy(),
         CardKind::Hero => hero(),
         CardKind::Arcade => arcade(),
@@ -350,7 +329,7 @@ mod tests {
     use super::*;
     use crate::graph_server::parse_request;
     use crate::languages_server::parse_languages_request;
-    use repobeats::card::{StatsOptions, StreakOptions};
+    use repobeats::card::{GistOptions, PinOptions, StatsOptions, StreakOptions};
 
     /// Runs `query` through the parsers the route of `kind` uses.
     fn parse(kind: CardKind, query: &str) -> Result<(), ParamError> {
