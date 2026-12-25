@@ -132,11 +132,11 @@ mod trophy_server;
 use api_access::ApiAccess;
 use options_schema::options_of;
 
-/// The top bar and the footer that every page shares (`web/partials/`).
-const HEADER: &str = include_str!("../web/partials/header.html");
-const FOOTER: &str = include_str!("../web/partials/footer.html");
-const MOBILE: &str = include_str!("../web/partials/mobile.html");
-const SELECT: &str = include_str!("../web/partials/select.html");
+/// The top bar and the footer that every page shares (`src/partials/`).
+const HEADER: &str = include_str!("partials/header.html");
+const FOOTER: &str = include_str!("partials/footer.html");
+const MOBILE: &str = include_str!("partials/mobile.html");
+const SELECT: &str = include_str!("partials/select.html");
 
 /// A page with its shared parts filled in. A page file holds the comment
 /// `@header NAME` where its top bar goes (`NAME` is its route, `graph` for the
